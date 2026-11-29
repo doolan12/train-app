@@ -43,6 +43,8 @@ import com.doolan.train.coach.PlannedFood
 import com.doolan.train.data.CoachStore
 import com.doolan.train.data.FoodStore
 import com.doolan.train.data.TrainingStore
+import com.doolan.train.food.FoodApi
+import com.doolan.train.food.FoodApiException
 import com.doolan.train.food.FoodEntry
 import com.doolan.train.food.FoodMath
 import com.doolan.train.food.Meal
@@ -108,6 +110,8 @@ fun MealPlanScreen(
     var attempt by remember { mutableIntStateOf(0) }
     var usedModel by remember { mutableStateOf<String?>(null) }
     var status by remember { mutableStateOf<String?>(null) }
+    var checking by remember { mutableStateOf(false) }
+    var checkStatus by remember { mutableStateOf<String?>(null) }
     var requestId by remember { mutableIntStateOf(0) }
 
     val meals = if (restOnly) emptyMeals else Meal.entries
@@ -163,6 +167,41 @@ fun MealPlanScreen(
                     loading = false
                     status = null
                 }
+            }
+        }
+    }
+
+    fun checkWithUsda() {
+        val p = plan ?: return
+        val t = target ?: return
+        checking = true
+        error = null
+        scope.launch {
+            val key = foodStore.usdaKey
+            var limitHit = false
+            var failures = 0
+            val toCheck = p.items.count { !it.checked }
+            var done = 0
+            val updated = p.items.map { item ->
+                if (item.checked || limitHit) return@map item
+                done++
+                checkStatus = "Checking $done of $toCheck with USDA…"
+                val result = runCatching { FoodApi.searchUsda(MealPlanner.usdaQuery(item.food.name), key) }
+                val code = (result.exceptionOrNull() as? FoodApiException)?.code
+                if (code == 403 || code == 429) limitHit = true
+                if (result.isFailure) failures++
+                result.getOrNull()?.let { MealPlanner.applyMatch(item, MealPlanner.chooseMatch(item.food, it)) } ?: item
+            }
+            val (fitted, f) = MealPlanner.fitToCalories(MealPlan(updated, p.note), t.calories)
+            plan = fitted
+            factor = f
+            checking = false
+            checkStatus = null
+            error = when {
+                limitHit -> "USDA's search limit was reached, so some foods weren't checked. " +
+                    "Add your own free USDA key on the food search screen (Food tab, + Add)."
+                failures == toCheck && toCheck > 0 -> "Couldn't reach USDA. Check your internet and try again."
+                else -> null
             }
         }
     }
@@ -236,6 +275,19 @@ fun MealPlanScreen(
                     factor = factor,
                     onRemove = { item -> plan = p.copy(items = p.items - item) },
                 )
+                if (p.items.any { !it.checked }) {
+                    OutlinedButton(
+                        onClick = { checkWithUsda() },
+                        enabled = !checking && !loading,
+                        modifier = Modifier.fillMaxWidth(),
+                    ) { Text("Check values with USDA") }
+                    Text(
+                        "Swaps the AI's guesses for USDA figures where a close match is found. " +
+                            "Uses one USDA search per food.",
+                        style = MaterialTheme.typography.bodySmall,
+                    )
+                }
+                checkStatus?.let { Text(it, style = MaterialTheme.typography.bodySmall) }
                 Button(
                     onClick = { onSave(MealPlanner.toEntries(p, day.toString())) },
                     enabled = p.items.isNotEmpty(),
@@ -296,6 +348,13 @@ private fun PlanPreview(
                             "${n(m.kcal)} kcal · P ${n(m.protein)} · F ${n(m.fat)} · C ${n(m.carbs)}",
                             style = MaterialTheme.typography.bodySmall,
                         )
+                        if (item.checked) {
+                            Text(
+                                item.usdaMatch?.let { "USDA: $it" } ?: "AI estimate (no close USDA match)",
+                                style = MaterialTheme.typography.labelSmall,
+                                color = MaterialTheme.colorScheme.primary,
+                            )
+                        }
                     }
                     OutlinedButton(onClick = { onRemove(item) }) { Text("Remove") }
                 }

@@ -93,4 +93,33 @@ class MealPlannerTest {
         assertTrue(p.contains("Weights: Full body A"))
         assertNotNull(MealPlanner.systemPrompt(MacroTargets(2000, 150, 60, 200), Meal.entries, "", null))
     }
+
+    @Test
+    fun usdaMatchMustBeClose() {
+        val ai = FoodItem("Beef mince 5% fat, cooked", "AI estimate", 250.0, 26.0, 15.0, 0.0)
+        val dried = FoodItem("Beef, dried, cured", "USDA", 153.0 * 3, 30.0, 2.0, 3.0) // 459 kcal: too far off
+        val lean = FoodItem("Beef, ground, 95% lean meat / 5% fat, cooked", "USDA", 174.0, 26.0, 7.0, 0.0)
+        assertEquals(lean, MealPlanner.chooseMatch(ai, listOf(dried, lean)))
+        assertNull(MealPlanner.chooseMatch(ai, listOf(dried)))
+    }
+
+    @Test
+    fun matchKeepsFriendlyNameAndAmount() {
+        val item = PlannedFood(Meal.DINNER, FoodItem("Beef mince 5% fat, cooked", "AI estimate", 250.0, 26.0, 15.0, 0.0), 180.0)
+        val usda = FoodItem("Beef, ground, 95% lean meat / 5% fat, cooked", "USDA", 174.0, 26.0, 7.0, 0.0)
+        val checked = MealPlanner.applyMatch(item, usda)
+        assertEquals("Beef mince 5% fat, cooked", checked.food.name)
+        assertEquals("USDA", checked.food.source)
+        assertEquals(7.0, checked.food.fat100, 0.0)
+        assertEquals(180.0, checked.grams, 0.0)
+        assertEquals(usda.name, checked.usdaMatch)
+        val none = MealPlanner.applyMatch(item, null)
+        assertTrue(none.checked)
+        assertEquals(MealPlanner.SOURCE, none.food.source)
+    }
+
+    @Test
+    fun usdaQueryDropsBrackets() {
+        assertEquals("Greek yoghurt plain", MealPlanner.usdaQuery("Greek yoghurt (Chobani) plain"))
+    }
 }

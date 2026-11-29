@@ -13,7 +13,15 @@ import kotlin.math.abs
 import kotlin.math.max
 import kotlin.math.roundToInt
 
-data class PlannedFood(val meal: Meal, val food: FoodItem, val grams: Double)
+data class PlannedFood(
+    val meal: Meal,
+    val food: FoodItem,
+    val grams: Double,
+    /** After checking: the USDA food used, or null if none matched closely enough. */
+    val usdaMatch: String? = null,
+    /** True once this food has been checked against USDA. */
+    val checked: Boolean = false,
+)
 
 data class MealPlan(val items: List<PlannedFood>, val note: String? = null)
 
@@ -98,6 +106,35 @@ object MealPlanner {
         val factor = (targetKcal / kcal).coerceIn(0.5, 1.5)
         return plan.copy(items = plan.items.map { it.copy(grams = roundGrams(it.grams * factor)) }) to factor
     }
+
+    /** A USDA result is only trusted if its calories are within this share of the AI's figure. */
+    const val MATCH_TOLERANCE = 0.5
+
+    /** Search words for USDA: the AI's name without anything in brackets. */
+    fun usdaQuery(name: String): String = name.replace(Regex("\\(.*?\\)"), " ").replace(Regex("\\s+"), " ").trim()
+
+    /**
+     * Picks the first USDA result whose calories are close to the AI's estimate,
+     * so an obviously wrong match (e.g. dried instead of cooked) is skipped.
+     */
+    fun chooseMatch(ai: FoodItem, candidates: List<FoodItem>): FoodItem? {
+        if (ai.kcal100 <= 0) return candidates.firstOrNull()
+        return candidates.firstOrNull { c ->
+            c.kcal100 > 0 && kotlin.math.abs(c.kcal100 - ai.kcal100) / ai.kcal100 <= MATCH_TOLERANCE
+        }
+    }
+
+    /** Swaps in the USDA values (keeping the friendly name and amount), or marks it as checked with no match. */
+    fun applyMatch(item: PlannedFood, match: FoodItem?): PlannedFood =
+        if (match == null) {
+            item.copy(checked = true)
+        } else {
+            item.copy(
+                food = match.copy(name = item.food.name, source = "USDA"),
+                usdaMatch = match.name,
+                checked = true,
+            )
+        }
 
     fun toEntries(plan: MealPlan, date: String): List<FoodEntry> =
         plan.items.map { FoodEntry(date, it.meal, it.food, it.grams) }
