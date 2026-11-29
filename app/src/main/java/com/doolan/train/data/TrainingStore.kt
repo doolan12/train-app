@@ -6,6 +6,7 @@ import com.doolan.train.training.Program
 import com.doolan.train.training.RunLog
 import com.doolan.train.training.RunProgram
 import com.doolan.train.training.Session
+import com.doolan.train.training.WeekPlan
 import kotlinx.serialization.builtins.ListSerializer
 import kotlinx.serialization.json.Json
 import java.io.File
@@ -39,6 +40,10 @@ class TrainingStore(context: Context) {
     fun loadRuns(): List<RunLog> = read("runs.json") { json.decodeFromString(runList, it) } ?: emptyList()
 
     fun saveRuns(list: List<RunLog>) = write("runs.json", json.encodeToString(runList, list))
+
+    fun loadWeekPlan(): WeekPlan? = read("week_plan.json") { json.decodeFromString(WeekPlan.serializer(), it) }
+
+    fun saveWeekPlan(p: WeekPlan?) = write("week_plan.json", p?.let { json.encodeToString(WeekPlan.serializer(), it) })
 
     private fun <T> read(name: String, parse: (String) -> T): T? = runCatching {
         val f = File(dir, name)

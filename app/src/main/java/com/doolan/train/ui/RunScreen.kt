@@ -95,7 +95,7 @@ fun RunScreen(store: TrainingStore) {
                     onNewBlock = {
                         // Start the next block from week 7's distance, so the 10% rule still holds.
                         val from = p.weeks.getOrNull(6)?.totalKm ?: p.startWeeklyKm
-                        val np = RunPlanner.generate(p.target, from, today)
+                        val np = RunPlanner.generate(p.target, from, today, p.runsPerWeek)
                         store.saveRunProgram(np)
                         plan = np
                     },
@@ -144,9 +144,10 @@ private fun RunSetup(
             "Three runs a week: one easy, one harder, one long. Week 1 starts at " +
                 "${formatKm(RunPlanner.floorHalf(weekly.coerceIn(RunPlanner.startKm(target), RunPlanner.capKm(target))))} km. " +
                 "No week goes more than 10% above your biggest week so far, and week 4 is lighter." +
-                if (target.raceKm != null) " Week 8 ends with a ${target.label} time trial." else "",
+                runTargetNote(target),
             style = MaterialTheme.typography.bodySmall,
         )
+        longTargetWarning(target, weekly)?.let { WarningText(it) }
 
         Button(onClick = { onCreate(target, weekly) }, modifier = Modifier.fillMaxWidth()) {
             Text("Create running plan")
@@ -156,6 +157,27 @@ private fun RunSetup(
             Text("Runs you've already logged are kept.", style = MaterialTheme.typography.bodySmall)
         }
     }
+}
+
+internal fun runTargetNote(target: RunTarget): String = when {
+    RunPlanner.isLongTarget(target) ->
+        " Your long run builds over several 8-week blocks, up to ${formatKm(RunPlanner.longRunCapKm(target))} km."
+    target.raceKm != null -> " Week 8 ends with a ${target.label} time trial."
+    else -> ""
+}
+
+/** Warns when a long-distance plan would start well above what you run now. */
+internal fun longTargetWarning(target: RunTarget, weeklyKm: Double): String? =
+    if (RunPlanner.isLongTarget(target) && weeklyKm < RunPlanner.startKm(target)) {
+        "${target.label} plans start at ${formatKm(RunPlanner.startKm(target))} km a week, more than you run now. " +
+            "If that feels like a big jump, do a block of 10K first and build up."
+    } else {
+        null
+    }
+
+@Composable
+internal fun WarningText(text: String) {
+    Text(text, color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodySmall)
 }
 
 @Composable
@@ -182,7 +204,7 @@ private fun RunHome(
     ) {
         item {
             Column {
-                Text("${plan.target.label} plan · 3 runs a week", style = MaterialTheme.typography.titleMedium)
+                Text("${plan.target.label} plan · ${plan.runsPerWeek} runs a week", style = MaterialTheme.typography.titleMedium)
                 Text(if (finished) "8-week block finished" else "Week $current of ${plan.weeks.size}")
             }
         }

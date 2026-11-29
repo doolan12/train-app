@@ -1,0 +1,382 @@
+@file:OptIn(ExperimentalMaterial3Api::class)
+
+package com.doolan.train.ui
+
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.horizontalScroll
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.imePadding
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.Button
+import androidx.compose.material3.Card
+import androidx.compose.material3.CardDefaults
+import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.FilterChip
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedButton
+import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.Scaffold
+import androidx.compose.material3.Text
+import androidx.compose.material3.TopAppBar
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.input.KeyboardType
+import androidx.compose.ui.unit.dp
+import com.doolan.train.data.ProfileStore
+import com.doolan.train.data.TrainingStore
+import com.doolan.train.training.LiftGoal
+import com.doolan.train.training.PlannedDay
+import com.doolan.train.training.Program
+import com.doolan.train.training.ProgramGenerator
+import com.doolan.train.training.RunLog
+import com.doolan.train.training.RunPlanner
+import com.doolan.train.training.RunProgram
+import com.doolan.train.training.RunTarget
+import com.doolan.train.training.Session
+import com.doolan.train.training.SessionKind
+import com.doolan.train.training.WeekPlan
+import com.doolan.train.training.WeekPlanner
+import com.doolan.train.training.formatKm
+import java.time.LocalDate
+import java.time.format.DateTimeFormatter
+
+/** Tab numbers in AppRoot. */
+const val TAB_LIFT = 1
+const val TAB_RUN = 2
+
+private val SHORT_DAYS = listOf("Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun")
+private val WEEK_OF = DateTimeFormatter.ofPattern("d MMM")
+
+@Composable
+fun WeekScreen(store: TrainingStore, profileStore: ProfileStore, onOpenTab: (Int) -> Unit) {
+    var week by remember { mutableStateOf(store.loadWeekPlan()) }
+    var program by remember { mutableStateOf(store.loadProgram()) }
+    var runPlan by remember { mutableStateOf(store.loadRunProgram()) }
+    val sessions = remember { store.loadSessions() }
+    val runs = remember { store.loadRuns() }
+    var planning by remember { mutableStateOf(false) }
+    val today = LocalDate.now()
+
+    val w = week
+    val showSetup = w == null || planning
+
+    Scaffold(topBar = { TopAppBar(title = { Text(if (showSetup) "Plan my week" else "This week") }) }) { padding ->
+        Box(
+            Modifier
+                .fillMaxSize()
+                .padding(padding),
+        ) {
+            if (showSetup) {
+                WeekSetup(
+                    existing = w,
+                    program = program,
+                    runPlan = runPlan,
+                    defaultLiftDays = program?.daysPerWeek ?: profileStore.loadProfile()?.trainingDays ?: 3,
+                    canCancel = w != null,
+                    onCancel = { planning = false },
+                    onCreate = { liftGoal, liftDays, runTarget, km, available ->
+                        val fit = WeekPlanner.fit(liftGoal != null, liftDays, runTarget != null, available.size)
+                        if (fit.error == null) {
+                            var newProgram = program
+                            var newRunPlan = runPlan
+                            if (liftGoal != null) {
+                                newProgram = ProgramGenerator.generate(liftGoal, fit.liftDays, today)
+                                store.saveProgram(newProgram)
+                                store.saveDraft(null)
+                            }
+                            if (runTarget != null) {
+                                newRunPlan = RunPlanner.generate(runTarget, km, today, fit.runsPerWeek)
+                                store.saveRunProgram(newRunPlan)
+                            }
+                            val legs = if (liftGoal != null) ProgramGenerator.legDays(fit.liftDays) else emptyList()
+                            val plan = WeekPlanner.build(
+                                available = available,
+                                fit = fit,
+                                legDays = legs,
+                                liftStartDate = if (liftGoal != null) newProgram?.startDate else null,
+                                runStartDate = if (runTarget != null) newRunPlan?.startDate else null,
+                            )
+                            store.saveWeekPlan(plan)
+                            program = newProgram
+                            runPlan = newRunPlan
+                            week = plan
+                            planning = false
+                        }
+                    },
+                )
+            } else {
+                WeekHome(
+                    week = w!!,
+                    program = program,
+                    runPlan = runPlan,
+                    sessions = sessions,
+                    runs = runs,
+                    today = today,
+                    onOpenTab = onOpenTab,
+                    onReplan = { planning = true },
+                )
+            }
+        }
+    }
+}
+
+@Composable
+private fun WeekSetup(
+    existing: WeekPlan?,
+    program: Program?,
+    runPlan: RunProgram?,
+    defaultLiftDays: Int,
+    canCancel: Boolean,
+    onCancel: () -> Unit,
+    onCreate: (LiftGoal?, Int, RunTarget?, Double, Set<Int>) -> Unit,
+) {
+    val liftOptions = LiftGoal.entries.map { it.label } + "No weights"
+    val runOptions = RunTarget.entries.map { it.label } + "No running"
+
+    var liftChoice by rememberSaveable {
+        mutableIntStateOf(
+            if (existing != null && existing.liftDays == 0) LiftGoal.entries.size
+            else program?.goal?.ordinal ?: LiftGoal.HYPERTROPHY.ordinal,
+        )
+    }
+    var liftDays by rememberSaveable { mutableIntStateOf(defaultLiftDays.coerceIn(1, 6)) }
+    var runChoice by rememberSaveable {
+        mutableIntStateOf(
+            if (existing != null && existing.runsPerWeek == 0) RunTarget.entries.size
+            else runPlan?.target?.ordinal ?: RunTarget.entries.size,
+        )
+    }
+    var km by rememberSaveable { mutableStateOf("") }
+    var available by remember {
+        mutableStateOf(existing?.days?.filter { it.available }?.map { it.dayOfWeek - 1 }?.toSet() ?: (0..6).toSet())
+    }
+
+    val liftGoal = LiftGoal.entries.getOrNull(liftChoice)
+    val runTarget = RunTarget.entries.getOrNull(runChoice)
+    val weekly = km.toDoubleOrNull() ?: 0.0
+    val fit = WeekPlanner.fit(liftGoal != null, liftDays, runTarget != null, available.size)
+    val fitError = fit.error
+    val preview: List<SessionKind?>? = if (fitError == null) {
+        val legs = if (liftGoal != null) ProgramGenerator.legDays(fit.liftDays) else emptyList()
+        WeekPlanner.layout(available.toList(), fit.liftDays, fit.runsPerWeek, legs)
+    } else {
+        null
+    }
+
+    Column(
+        Modifier
+            .fillMaxSize()
+            .imePadding()
+            .verticalScroll(rememberScrollState())
+            .padding(16.dp),
+        verticalArrangement = Arrangement.spacedBy(12.dp),
+    ) {
+        Text(
+            "Pick what you're training for and the days you can train. The app fits it into your week, one session a day.",
+            style = MaterialTheme.typography.bodyMedium,
+        )
+
+        SectionTitle("Weights")
+        ChipRow(liftOptions, liftChoice) { liftChoice = it }
+        if (liftGoal != null) {
+            Text("Lift days per week", style = MaterialTheme.typography.labelLarge)
+            ChipRow((1..6).map { it.toString() }, liftDays - 1) { liftDays = it + 1 }
+        }
+
+        SectionTitle("Running")
+        ChipRow(runOptions, runChoice) { runChoice = it }
+        if (runTarget != null) {
+            OutlinedTextField(
+                value = km,
+                onValueChange = { input -> km = input.filter { it.isDigit() || it == '.' }.take(5) },
+                label = { Text("How far you run in a normal week now") },
+                suffix = { Text("km") },
+                placeholder = { Text("0 if you don't run yet") },
+                singleLine = true,
+                keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
+                modifier = Modifier.fillMaxWidth(),
+            )
+            longTargetWarning(runTarget, weekly)?.let { WarningText(it) }
+        }
+
+        SectionTitle("Days you can train")
+        Text("Untick days you can't train, like soccer nights.", style = MaterialTheme.typography.bodySmall)
+        Row(
+            modifier = Modifier.horizontalScroll(rememberScrollState()),
+            horizontalArrangement = Arrangement.spacedBy(6.dp),
+        ) {
+            SHORT_DAYS.forEachIndexed { d, name ->
+                FilterChip(
+                    selected = d in available,
+                    onClick = { available = if (d in available) available - d else available + d },
+                    label = { Text(name) },
+                )
+            }
+        }
+
+        if (fitError != null) {
+            WarningText(fitError)
+        } else if (preview != null) {
+            SectionTitle("Your week")
+            fit.notes.forEach { WarningText(it) }
+            Card(Modifier.fillMaxWidth()) {
+                Column(Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                    preview.forEachIndexed { d, kind ->
+                        Row {
+                            Text(SHORT_DAYS[d], Modifier.width(48.dp), fontWeight = FontWeight.Bold)
+                            Text(
+                                when {
+                                    kind != null -> kind.label
+                                    d in available -> "Rest"
+                                    else -> "Not training"
+                                },
+                            )
+                        }
+                    }
+                }
+            }
+        }
+
+        Text(
+            "Creating this replaces your current weights and running plans. Logged workouts and runs are kept, " +
+                "and your weights carry over.",
+            style = MaterialTheme.typography.bodySmall,
+        )
+        Button(
+            onClick = { onCreate(liftGoal, liftDays, runTarget, weekly, available) },
+            enabled = fitError == null,
+            modifier = Modifier.fillMaxWidth(),
+        ) { Text("Create my week") }
+        if (canCancel) {
+            OutlinedButton(onClick = onCancel, modifier = Modifier.fillMaxWidth()) { Text("Cancel") }
+        }
+    }
+}
+
+private data class DayView(val title: String, val detail: String?, val done: Boolean, val tab: Int?)
+
+@Composable
+private fun WeekHome(
+    week: WeekPlan,
+    program: Program?,
+    runPlan: RunProgram?,
+    sessions: List<Session>,
+    runs: List<RunLog>,
+    today: LocalDate,
+    onOpenTab: (Int) -> Unit,
+    onReplan: () -> Unit,
+) {
+    val monday = today.minusDays((today.dayOfWeek.value - 1).toLong())
+    val runWeekNumber = runPlan?.let { RunPlanner.weekNumber(it, today).coerceIn(1, it.weeks.size) }
+    val runWeek = runPlan?.weeks?.getOrNull((runWeekNumber ?: 1) - 1)
+    val mismatch =
+        (week.liftStartDate != null && week.liftStartDate != program?.startDate) ||
+            (week.runStartDate != null && week.runStartDate != runPlan?.startDate)
+
+    fun describe(day: PlannedDay): DayView {
+        val date = monday.plusDays((day.dayOfWeek - 1).toLong()).toString()
+        val kind = day.kind
+        return when (kind) {
+            null -> DayView(if (day.available) "Rest" else "Not training", null, false, null)
+            SessionKind.LIFT -> {
+                val days = program?.days.orEmpty()
+                val name = if (days.isEmpty()) null else days[(day.liftOrder ?: 0) % days.size].name
+                DayView(
+                    title = "Weights" + (name?.let { ": $it" } ?: ""),
+                    detail = program?.goal?.label,
+                    done = sessions.any { it.date == date },
+                    tab = TAB_LIFT,
+                )
+            }
+            else -> {
+                val run = day.runIndex?.let { runWeek?.runs?.getOrNull(it) }
+                val start = runPlan?.startDate ?: ""
+                DayView(
+                    title = run?.let { "${it.type.label} · ${formatKm(it.distanceKm)} km" } ?: kind.label,
+                    detail = runPlan?.let { "${it.target.label} plan, week $runWeekNumber" },
+                    done = runs.any { it.date >= start && it.week == runWeekNumber && it.runIndex == day.runIndex },
+                    tab = TAB_RUN,
+                )
+            }
+        }
+    }
+
+    LazyColumn(
+        contentPadding = PaddingValues(16.dp),
+        verticalArrangement = Arrangement.spacedBy(10.dp),
+    ) {
+        item {
+            Column {
+                Text("Week of ${monday.format(WEEK_OF)}", style = MaterialTheme.typography.titleMedium)
+                Text(
+                    listOfNotNull(
+                        week.liftDays.takeIf { it > 0 }?.let { "$it weights ${if (it == 1) "session" else "sessions"}" },
+                        week.runsPerWeek.takeIf { it > 0 }?.let { "$it runs" },
+                    ).joinToString(" · ") + ". Tap a day to open it.",
+                    style = MaterialTheme.typography.bodySmall,
+                )
+            }
+        }
+        if (mismatch) {
+            item {
+                WarningText(
+                    "Your weights or running plan was changed on its own tab, so this view may not match. " +
+                        "Tap Re-plan my week to line them up.",
+                )
+            }
+        }
+        items(week.notes) { WarningText(it) }
+        items(week.days) { day ->
+            val view = describe(day)
+            val isToday = monday.plusDays((day.dayOfWeek - 1).toLong()) == today
+            val tab = view.tab
+            Card(
+                colors = if (isToday) {
+                    CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.primaryContainer)
+                } else {
+                    CardDefaults.cardColors()
+                },
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .then(if (tab != null) Modifier.clickable { onOpenTab(tab) } else Modifier),
+            ) {
+                Row(Modifier.padding(12.dp), verticalAlignment = Alignment.CenterVertically) {
+                    Column(Modifier.weight(1f)) {
+                        Text(
+                            WeekPlanner.DAY_NAMES[day.dayOfWeek - 1] + if (isToday) " · Today" else "",
+                            fontWeight = FontWeight.Bold,
+                        )
+                        Text(view.title)
+                        view.detail?.let { Text(it, style = MaterialTheme.typography.bodySmall) }
+                    }
+                    if (view.done) {
+                        Text("✓ Done", color = MaterialTheme.colorScheme.primary, fontWeight = FontWeight.Bold)
+                    }
+                }
+            }
+        }
+        item {
+            OutlinedButton(onClick = onReplan, modifier = Modifier.fillMaxWidth()) { Text("Re-plan my week") }
+        }
+    }
+}

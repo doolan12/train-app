@@ -188,6 +188,10 @@ object ProgramGenerator {
         )
     }
 
+    /** For each day of the split, whether it trains legs. Used to keep hard runs away from leg days. */
+    fun legDays(daysPerWeek: Int): List<Boolean> =
+        templateFor(daysPerWeek).map { d -> d.items.any { it.lower } }
+
     /** Every exercise id the templates use, for checking against the bundled list. */
     fun allTemplateIds(): Set<String> =
         (1..7).flatMap { templateFor(it) }.flatMap { d -> d.items.map { it.id } }.toSet()

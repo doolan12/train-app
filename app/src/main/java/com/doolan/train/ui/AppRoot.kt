@@ -10,6 +10,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.DateRange
 import androidx.compose.material.icons.filled.Favorite
+import androidx.compose.material.icons.filled.Home
 import androidx.compose.material.icons.filled.LocationOn
 import androidx.compose.material.icons.filled.PlayArrow
 import androidx.compose.material3.Icon
@@ -36,6 +37,7 @@ import kotlinx.coroutines.withContext
 private data class Tab(val label: String, val icon: ImageVector)
 
 private val TABS = listOf(
+    Tab("Week", Icons.Filled.Home),
     Tab("Lift", Icons.Filled.PlayArrow),
     Tab("Run", Icons.Filled.LocationOn),
     Tab("History", Icons.Filled.DateRange),
@@ -74,9 +76,10 @@ fun AppRoot(profileStore: ProfileStore, trainingStore: TrainingStore) {
                 .consumeWindowInsets(padding),
         ) {
             when (tab) {
-                0 -> TrainScreen(trainingStore, profileStore, repo)
-                1 -> RunScreen(trainingStore)
-                2 -> HistoryScreen(trainingStore, repo)
+                0 -> WeekScreen(trainingStore, profileStore) { tab = it }
+                TAB_LIFT -> TrainScreen(trainingStore, profileStore, repo)
+                TAB_RUN -> RunScreen(trainingStore)
+                3 -> HistoryScreen(trainingStore, repo)
                 else -> MacroScreen(profileStore)
             }
         }

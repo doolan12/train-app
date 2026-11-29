@@ -1,0 +1,101 @@
+package com.doolan.train.training
+
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNotNull
+import org.junit.Assert.assertNull
+import org.junit.Assert.assertTrue
+import org.junit.Test
+
+class WeekPlannerTest {
+
+    private val legsEveryLift = ProgramGenerator.legDays(3)
+
+    @Test
+    fun legDaysComeFromTheLiftTemplates() {
+        assertEquals(listOf(true, true, true), ProgramGenerator.legDays(3))
+        assertEquals(listOf(false, true, false, true), ProgramGenerator.legDays(4))
+    }
+
+    @Test
+    fun easyRunIsDroppedFirstThenLiftDays() {
+        val five = WeekPlanner.fit(wantsLift = true, liftDays = 3, wantsRun = true, availableDays = 5)
+        assertEquals(3, five.liftDays)
+        assertEquals(2, five.runsPerWeek)
+        assertEquals(1, five.notes.size)
+
+        val four = WeekPlanner.fit(true, 3, true, 4)
+        assertEquals(2, four.liftDays)
+        assertEquals(2, four.runsPerWeek)
+        assertEquals(2, four.notes.size)
+
+        val six = WeekPlanner.fit(true, 3, true, 6)
+        assertEquals(3, six.liftDays)
+        assertEquals(3, six.runsPerWeek)
+        assertTrue(six.notes.isEmpty())
+    }
+
+    @Test
+    fun tooFewDaysGivesAPlainMessage() {
+        assertNotNull(WeekPlanner.fit(true, 3, true, 2).error)
+        assertNotNull(WeekPlanner.fit(false, 3, false, 7).error)
+        assertNotNull(WeekPlanner.fit(false, 0, true, 1).error)
+        assertNull(WeekPlanner.fit(true, 3, false, 2).error)
+        assertEquals(2, WeekPlanner.fit(true, 3, false, 2).liftDays)
+        assertEquals(2, WeekPlanner.fit(false, 0, true, 2).runsPerWeek)
+    }
+
+    @Test
+    fun oneSessionADayAndUntickedDaysStayFree() {
+        // Soccer on Monday and Thursday; train Tue, Wed, Fri, Sat, Sun.
+        val available = listOf(1, 2, 4, 5, 6)
+        val week = WeekPlanner.layout(available, 3, 2, legsEveryLift)
+        assertEquals(7, week.size)
+        assertNull(week[0])
+        assertNull(week[3])
+        assertEquals(3, week.count { it == SessionKind.LIFT })
+        assertEquals(1, week.count { it == SessionKind.QUALITY_RUN })
+        assertEquals(1, week.count { it == SessionKind.LONG_RUN })
+    }
+
+    @Test
+    fun noHardRunTheDayBeforeALegDay() {
+        val available = listOf(1, 2, 4, 5, 6)
+        val week = WeekPlanner.layout(available, 3, 2, legsEveryLift)
+        for (d in 0 until 7) {
+            val hard = week[d] == SessionKind.QUALITY_RUN || week[d] == SessionKind.LONG_RUN
+            assertFalse("Hard run on day $d before a leg day", hard && week[(d + 1) % 7] == SessionKind.LIFT)
+        }
+        assertEquals(10, WeekPlanner.score(week, legsEveryLift))
+        val longDay = week.indexOf(SessionKind.LONG_RUN)
+        assertTrue("Long run should be at the weekend, was day $longDay", longDay >= 5)
+    }
+
+    @Test
+    fun fullWeekFitsEverything() {
+        val week = WeekPlanner.layout((0..6).toList(), 3, 3, legsEveryLift)
+        assertEquals(6, week.count { it != null })
+        assertEquals(1, week.count { it == SessionKind.EASY_RUN })
+    }
+
+    @Test
+    fun buildNumbersLiftsAndRunsInOrder() {
+        val fit = WeekPlanner.fit(true, 3, true, 5)
+        val plan = WeekPlanner.build(setOf(1, 2, 4, 5, 6), fit, legsEveryLift, "2026-11-29", "2026-11-29")
+        assertEquals(listOf(0, 1, 2), plan.days.mapNotNull { it.liftOrder })
+        val quality = plan.days.first { it.kind == SessionKind.QUALITY_RUN }
+        val long = plan.days.first { it.kind == SessionKind.LONG_RUN }
+        assertEquals(0, quality.runIndex) // 2-run weeks: [harder, long]
+        assertEquals(1, long.runIndex)
+        assertFalse(plan.days[0].available)
+        assertTrue(plan.days[1].available)
+    }
+
+    @Test
+    fun liftOnlyAndRunOnlyWeeksWork() {
+        val lifts = WeekPlanner.layout(listOf(0, 2, 4), 3, 0, legsEveryLift)
+        assertEquals(listOf(SessionKind.LIFT, null, SessionKind.LIFT, null, SessionKind.LIFT, null, null), lifts)
+        val runsOnly = WeekPlanner.layout((0..6).toList(), 0, 3, emptyList())
+        assertEquals(3, runsOnly.count { it != null })
+    }
+}

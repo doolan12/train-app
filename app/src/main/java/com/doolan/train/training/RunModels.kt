@@ -7,6 +7,8 @@ import kotlin.math.roundToLong
 enum class RunTarget(val label: String, val raceKm: Double?) {
     FIVE_K("5K", 5.0),
     TEN_K("10K", 10.0),
+    HALF("Half marathon", 21.1),
+    MARATHON("Marathon", 42.2),
     GENERAL("General fitness", null),
 }
 
@@ -33,6 +35,7 @@ data class RunProgram(
     /** ISO date, e.g. 2026-11-29 */
     val startDate: String,
     val weeks: List<RunWeek>,
+    val runsPerWeek: Int = 3,
 )
 
 @Serializable
