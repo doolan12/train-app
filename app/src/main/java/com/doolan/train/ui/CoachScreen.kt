@@ -366,10 +366,10 @@ private fun CoachSettings(store: CoachStore, onBack: () -> Unit, onSaved: () -> 
                     scope.launch {
                         runCatching { CoachApi.listModels(effectiveBase, key) }
                             .onSuccess { ids ->
-                                val pick = if (provider == Provider.GEMINI) CoachApi.chooseGeminiModel(ids) else null
+                                val pick = CoachApi.chooseChatModel(provider, ids)
                                 if (pick != null) model = pick
-                                choices = if (pick != null) listOf(pick) + CoachApi.geminiFallbacks(ids, pick) else emptyList()
-                                status = "Key works." + (pick?.let { " Using $it." } ?: "")
+                                choices = CoachApi.modelChoices(provider, ids, pick)
+                                status = "Key works." + (pick?.let { " Using $it." } ?: " Type a model name below.")
                             }
                             .onFailure { status = it.message ?: "Check failed." }
                         checking = false
@@ -387,7 +387,7 @@ private fun CoachSettings(store: CoachStore, onBack: () -> Unit, onSaved: () -> 
             status?.let { Text(it, fontWeight = FontWeight.SemiBold) }
             if (choices.isNotEmpty()) {
                 Text(
-                    "Your usual model (if it's often busy, pick an older one; the others are used as backups):",
+                    "Pick your model (if it's often busy, try another):",
                     style = MaterialTheme.typography.bodySmall,
                 )
                 ChipRow(choices, choices.indexOf(model).coerceAtLeast(0)) { model = choices[it] }

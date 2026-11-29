@@ -24,7 +24,7 @@ enum class Provider(val label: String, val baseUrl: String, val fallbackModel: S
         "gemini-2.5-flash",
         "Free tier available. Google may use free-tier conversations to improve its products.",
     ),
-    GROQ("Groq", "https://api.groq.com/openai/v1/", "llama-3.3-70b-versatile", "Free tier available."),
+    GROQ("Groq", "https://api.groq.com/openai/v1/", "openai/gpt-oss-120b", "Free tier available."),
     OPENROUTER("OpenRouter", "https://openrouter.ai/api/v1/", "openrouter/free", "Free models only cost nothing; their names end in :free."),
     OPENAI("OpenAI", "https://api.openai.com/v1/", "gpt-4o-mini", "Paid per use."),
     CLAUDE("Claude (Anthropic)", "https://api.anthropic.com/v1/", "claude-haiku-5-5", "Paid per use."),
@@ -268,6 +268,41 @@ object CoachApi {
         l = l.replace(Regex("^(\\s*)[*-]\\s+"), "$1• ")
         l
     }.trim()
+
+    private val NOT_CHAT = listOf(
+        "whisper", "tts", "guard", "embed", "playai", "orpheus", "audio", "image", "vision",
+        "moderation", "transcribe", "distil", "search", "rerank",
+    )
+
+    /** Preferred free chat models, best first, for services other than Gemini. */
+    private val PREFERRED = listOf("gpt-oss-120b", "llama-3.3-70b", "llama-4", "qwen3", "deepseek", "gpt-oss-20b")
+
+    /** Leaves out speech, safety, embedding and image models. */
+    fun chatModels(ids: List<String>): List<String> =
+        ids.map { it.removePrefix("models/") }.distinct().filter { id -> NOT_CHAT.none { it in id.lowercase() } }
+
+    /** For OpenRouter only models ending in ":free" cost nothing. */
+    private fun usable(provider: Provider, ids: List<String>): List<String> {
+        val chat = chatModels(ids)
+        return if (provider == Provider.OPENROUTER) chat.filter { it.endsWith(":free") } else chat
+    }
+
+    /** The model Check key picks for [provider], or null if none fit. */
+    fun chooseChatModel(provider: Provider, ids: List<String>): String? {
+        if (provider == Provider.GEMINI) return chooseGeminiModel(ids)
+        val list = usable(provider, ids)
+        return PREFERRED.firstNotNullOfOrNull { p -> list.firstOrNull { p in it } } ?: list.firstOrNull()
+    }
+
+    /** Models offered as chips after Check key, chosen one first. */
+    fun modelChoices(provider: Provider, ids: List<String>, chosen: String?): List<String> {
+        if (chosen == null) return emptyList()
+        if (provider == Provider.GEMINI) return listOf(chosen) + geminiFallbacks(ids, chosen)
+        val ranked = usable(provider, ids).sortedBy { id ->
+            PREFERRED.indexOfFirst { it in id }.let { if (it < 0) PREFERRED.size else it }
+        }
+        return (listOf(chosen) + ranked.filter { it != chosen }).take(6)
+    }
 
     /**
      * Backup models for when [chosen] is busy: the next two standard Flash models, newest first,

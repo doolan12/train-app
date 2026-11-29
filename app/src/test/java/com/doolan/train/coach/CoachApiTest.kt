@@ -160,4 +160,16 @@ class CoachApiTest {
         assertEquals(listOf("slow", "quick"), calls)
         assertEquals(listOf("slow", "quick"), seen)
     }
+
+    @Test
+    fun groqAndOpenRouterGetARealChatModel() {
+        val groq = listOf("whisper-large-v3", "llama-3.1-8b-instant", "openai/gpt-oss-120b", "meta-llama/llama-guard-4-12b", "playai-tts")
+        assertEquals("openai/gpt-oss-120b", CoachApi.chooseChatModel(Provider.GROQ, groq))
+        val choices = CoachApi.modelChoices(Provider.GROQ, groq, "openai/gpt-oss-120b")
+        assertEquals(listOf("openai/gpt-oss-120b", "llama-3.1-8b-instant"), choices)
+
+        val router = listOf("openai/gpt-5", "meta-llama/llama-3.3-70b-instruct:free", "qwen/qwen3-8b:free")
+        assertEquals("meta-llama/llama-3.3-70b-instruct:free", CoachApi.chooseChatModel(Provider.OPENROUTER, router))
+        assertNull(CoachApi.chooseChatModel(Provider.OPENROUTER, listOf("openai/gpt-5")))
+    }
 }
