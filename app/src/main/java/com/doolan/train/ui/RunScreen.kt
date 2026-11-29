@@ -55,7 +55,13 @@ fun RunScreen(store: TrainingStore) {
     var plan by remember { mutableStateOf(store.loadRunProgram()) }
     var runs by remember { mutableStateOf(store.loadRuns()) }
     var changing by remember { mutableStateOf(false) }
+    var routeFor by remember { mutableStateOf<PlannedRun?>(null) }
     val today = LocalDate.now()
+
+    routeFor?.let { run ->
+        RouteScreen(km = run.distanceKm, title = run.type.label) { routeFor = null }
+        return
+    }
 
     Scaffold(topBar = { TopAppBar(title = { Text("Running") }) }) { padding ->
         Box(
@@ -92,6 +98,7 @@ fun RunScreen(store: TrainingStore) {
                         store.saveRuns(all)
                     },
                     onChange = { changing = true },
+                    onMap = { routeFor = it },
                     onNewBlock = {
                         // Start the next block from week 7's distance, so the 10% rule still holds.
                         val from = p.weeks.getOrNull(6)?.totalKm ?: p.startWeeklyKm
@@ -188,6 +195,7 @@ private fun RunHome(
     onLog: (RunLog) -> Unit,
     onDeleteLog: (RunLog) -> Unit,
     onChange: () -> Unit,
+    onMap: (PlannedRun) -> Unit,
     onNewBlock: () -> Unit,
 ) {
     val current = RunPlanner.weekNumber(plan, today)
@@ -235,6 +243,7 @@ private fun RunHome(
                 run = run,
                 log = log,
                 onLog = { logging = i },
+                onMap = { onMap(run) },
                 onDelete = { log?.let(onDeleteLog) },
             )
         }
@@ -257,7 +266,7 @@ private fun RunHome(
 }
 
 @Composable
-private fun RunCard(number: Int, run: PlannedRun, log: RunLog?, onLog: () -> Unit, onDelete: () -> Unit) {
+private fun RunCard(number: Int, run: PlannedRun, log: RunLog?, onLog: () -> Unit, onMap: () -> Unit, onDelete: () -> Unit) {
     Card(Modifier.fillMaxWidth()) {
         Column(Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
             Row(verticalAlignment = Alignment.CenterVertically) {
@@ -281,7 +290,10 @@ private fun RunCard(number: Int, run: PlannedRun, log: RunLog?, onLog: () -> Uni
                     TextButton(onClick = onDelete) { Text("Undo") }
                 }
             } else {
-                Button(onClick = onLog) { Text("Log run") }
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Button(onClick = onLog) { Text("Log run") }
+                    OutlinedButton(onClick = onMap) { Text("Map a route") }
+                }
             }
         }
     }

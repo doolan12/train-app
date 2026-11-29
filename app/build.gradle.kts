@@ -13,8 +13,8 @@ android {
         applicationId = "com.doolan.train"
         minSdk = 26 // Android 8.0
         targetSdk = 35
-        versionCode = 28
-        versionName = "0.13.1"
+        versionCode = 29
+        versionName = "0.14.0"
     }
 
     // A fixed key, so each new APK installs over the last one and keeps your data.
@@ -65,6 +65,8 @@ dependencies {
     implementation("androidx.work:work-runtime-ktx:2.10.0")
     // Google's ready-made barcode scanner (runs in Google Play services, no camera permission needed).
     implementation("com.google.android.gms:play-services-code-scanner:16.1.0")
+    implementation("com.google.android.gms:play-services-location:21.3.0")
+    implementation("org.osmdroid:osmdroid-android:6.1.20")
 
     testImplementation("junit:junit:4.13.2")
 }
