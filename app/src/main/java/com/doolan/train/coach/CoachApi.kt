@@ -1,6 +1,7 @@
 package com.doolan.train.coach
 
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.withContext
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.json.Json
@@ -49,26 +50,100 @@ object CoachApi {
 
     fun endpoint(base: String, path: String): String = base.trimEnd('/') + "/" + path
 
+    data class ChatResult(val text: String, val model: String)
+
+    /** Errors worth retrying or trying another model for: busy, rate-limited or server trouble. */
+    val BUSY = setOf(429, 500, 502, 503, 504)
+
+    private fun isGemini(base: String) = base.contains("generativelanguage.googleapis.com")
+
+    suspend fun chat(base: String, apiKey: String, model: String, system: String, history: List<ChatMessage>): String =
+        chatDetailed(base, apiKey, model, system, history).text
+
     /**
-     * @param lowThinking ask "thinking" models (like newer Gemini) to think less, so answers come much faster.
-     *        If the model doesn't accept that setting, the request is sent again without it.
+     * Sends the chat. If the model is busy it retries, then (for Gemini) tries the key's next-best models.
+     * Returns the reply and the model that answered.
      */
-    suspend fun chat(
+    suspend fun chatDetailed(
         base: String,
         apiKey: String,
         model: String,
         system: String,
         history: List<ChatMessage>,
-        lowThinking: Boolean = base.contains("generativelanguage.googleapis.com"),
+    ): ChatResult {
+        val (text, used) = withFallback(
+            primary = model,
+            fallbacks = { if (isGemini(base)) geminiFallbacksFor(base, apiKey, model) else emptyList() },
+            wait = { delay(it) },
+        ) { m -> sendChat(base, apiKey, m, system, history.takeLast(HISTORY), lowThinking = isGemini(base)) }
+        val reply = parseReply(text) ?: throw CoachException("The AI sent back an empty answer. Try again.")
+        return ChatResult(reply, used)
+    }
+
+    /** One request. Asks thinking models to think less; if the model refuses that setting, sends again without it. */
+    private suspend fun sendChat(
+        base: String,
+        apiKey: String,
+        model: String,
+        system: String,
+        messages: List<ChatMessage>,
+        lowThinking: Boolean,
     ): String {
         val url = endpoint(base, "chat/completions")
-        val messages = history.takeLast(HISTORY)
-        val text = try {
+        return try {
             send(url, apiKey, requestBody(model, system, messages, if (lowThinking) "low" else null))
         } catch (e: CoachException) {
             if (lowThinking && e.code == 400) send(url, apiKey, requestBody(model, system, messages, null)) else throw e
         }
-        return parseReply(text) ?: throw CoachException("The AI sent back an empty answer. Try again.")
+    }
+
+    /**
+     * Tries [primary] up to [retries] times while it's busy, then each fallback model the same way.
+     * Any other error stops straight away.
+     */
+    suspend fun <T> withFallback(
+        primary: String,
+        fallbacks: suspend () -> List<String>,
+        retries: Int = 2,
+        wait: suspend (Long) -> Unit,
+        call: suspend (String) -> T,
+    ): Pair<T, String> {
+        val models = mutableListOf(primary)
+        var fetched = false
+        var last: CoachException? = null
+        var i = 0
+        while (i < models.size) {
+            val m = models[i]
+            for (attempt in 1..retries) {
+                try {
+                    return call(m) to m
+                } catch (e: CoachException) {
+                    if (e.code !in BUSY) throw e
+                    last = e
+                    if (attempt < retries) wait(2000L * attempt)
+                }
+            }
+            if (!fetched) {
+                fetched = true
+                models += runCatching { fallbacks() }.getOrDefault(emptyList()).filter { it != primary }.distinct()
+            }
+            i++
+        }
+        throw if (models.size > 1) {
+            CoachException("The AI is busy right now (tried ${models.size} models). Try again in a few minutes.", last?.code ?: 503)
+        } else {
+            last ?: CoachException("The AI is busy right now. Try again in a few minutes.", 503)
+        }
+    }
+
+    private var fallbackCache: Pair<String, List<String>>? = null
+
+    private suspend fun geminiFallbacksFor(base: String, apiKey: String, model: String): List<String> {
+        val cacheKey = "$base|$model"
+        fallbackCache?.takeIf { it.first == cacheKey }?.let { return it.second }
+        val list = geminiFallbacks(listModels(base, apiKey), model)
+        fallbackCache = cacheKey to list
+        return list
     }
 
     suspend fun listModels(base: String, apiKey: String): List<String> =
@@ -167,6 +242,20 @@ object CoachApi {
         l = l.replace(Regex("^(\\s*)[*-]\\s+"), "$1• ")
         l
     }.trim()
+
+    /**
+     * Backup models for when [chosen] is busy: the next two standard Flash models, newest first,
+     * then the newest Flash-Lite.
+     */
+    fun geminiFallbacks(ids: List<String>, chosen: String): List<String> {
+        val skip = listOf("image", "tts", "live", "audio", "embedding", "thinking", "exp", "preview", "vision")
+        val version = Regex("^gemini-(\\d+(?:\\.\\d+)?)-flash")
+        val flash = ids.map { it.removePrefix("models/") }.distinct()
+            .filter { id -> version.containsMatchIn(id) && skip.none { it in id } && id != chosen }
+        fun v(id: String) = version.find(id)!!.groupValues[1].toDouble()
+        val (lite, standard) = flash.partition { "lite" in it }
+        return standard.sortedByDescending { v(it) }.take(2) + lite.sortedByDescending { v(it) }.take(1)
+    }
 
     /**
      * Picks the newest standard Gemini "Flash" model from a models list, skipping lite, image,

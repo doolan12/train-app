@@ -8,6 +8,8 @@ import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
+import kotlinx.coroutines.runBlocking
+import org.junit.Assert.fail
 
 class CoachApiTest {
 
@@ -86,5 +88,58 @@ class CoachApiTest {
             CoachApi.endpoint(Provider.GEMINI.baseUrl, "chat/completions"),
         )
         assertEquals("https://x.com/v1/models", CoachApi.endpoint("https://x.com/v1", "models"))
+    }
+
+    @Test
+    fun backupModelsAreOlderFlashThenLite() {
+        val ids = listOf(
+            "models/gemini-2.0-flash", "models/gemini-2.5-flash", "models/gemini-3.5-flash", "models/gemini-3.8-flash",
+            "models/gemini-3.5-flash-lite", "models/gemini-2.5-flash-lite", "models/gemini-3.8-flash-preview",
+            "models/gemini-2.5-pro",
+        )
+        assertEquals(
+            listOf("gemini-3.5-flash", "gemini-2.5-flash", "gemini-3.5-flash-lite"),
+            CoachApi.geminiFallbacks(ids, "gemini-3.8-flash"),
+        )
+    }
+
+    @Test
+    fun busyModelIsRetriedThenSwapped() = runBlocking {
+        val calls = mutableListOf<String>()
+        val waits = mutableListOf<Long>()
+        val (reply, used) = CoachApi.withFallback(
+            primary = "busy-model",
+            fallbacks = { listOf("busy-model", "calm-model") },
+            wait = { waits += it },
+        ) { m ->
+            calls += m
+            if (m == "busy-model") throw CoachException("busy", 503) else "plan"
+        }
+        assertEquals("plan", reply)
+        assertEquals("calm-model", used)
+        assertEquals(listOf("busy-model", "busy-model", "calm-model"), calls)
+        assertEquals(listOf(2000L), waits)
+    }
+
+    @Test
+    fun otherErrorsStopStraightAway() = runBlocking {
+        var calls = 0
+        try {
+            CoachApi.withFallback("m", { listOf("other") }, wait = {}) { calls++; throw CoachException("bad key", 401) }
+            fail("should have thrown")
+        } catch (e: CoachException) {
+            assertEquals(401, e.code)
+        }
+        assertEquals(1, calls)
+    }
+
+    @Test
+    fun everythingBusyGivesAPlainMessage() = runBlocking {
+        try {
+            CoachApi.withFallback<String>("a", { listOf("b") }, wait = {}) { throw CoachException("busy", 503) }
+            fail("should have thrown")
+        } catch (e: CoachException) {
+            assertTrue(e.message!!.contains("tried 2 models"))
+        }
     }
 }
