@@ -28,6 +28,10 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import com.doolan.train.data.TrainingStore
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.ui.platform.LocalContext
+import com.doolan.train.data.FoodStore
+import com.doolan.train.data.ProfileStore
 import com.doolan.train.training.ExerciseRepo
 import com.doolan.train.training.RunLog
 import com.doolan.train.training.Session
@@ -64,24 +68,33 @@ fun HistoryScreen(store: TrainingStore, repo: ExerciseRepo?) {
         (sessions.mapIndexed { i, s -> LiftEntry(i, s) } + runs.mapIndexed { i, r -> RunEntry(i, r) })
             .sortedByDescending { it.date }
 
+    var showProgress by rememberSaveable { mutableStateOf(false) }
+    val context = LocalContext.current
+
     Scaffold(topBar = { TopAppBar(title = { Text("History") }) }) { padding ->
-        if (entries.isEmpty()) {
-            Text(
-                "Nothing logged yet. Finish a workout on the Lift tab or log a run on the Run tab and it will show here.",
-                modifier = Modifier
-                    .padding(padding)
-                    .padding(16.dp),
-            )
-        } else {
-            LazyColumn(
-                modifier = Modifier.padding(padding),
-                contentPadding = PaddingValues(16.dp),
-                verticalArrangement = Arrangement.spacedBy(12.dp),
-            ) {
-                items(entries) { e ->
-                    when (e) {
-                        is LiftEntry -> LiftCard(e.session, repo) { toDelete = e }
-                        is RunEntry -> RunHistoryCard(e.run) { toDelete = e }
+        Column(Modifier.padding(padding)) {
+            Row(Modifier.padding(horizontal = 16.dp, vertical = 4.dp)) {
+                ChipRow(listOf("Log", "Progress"), if (showProgress) 1 else 0) { showProgress = it == 1 }
+            }
+            if (showProgress) {
+                val food = remember { FoodStore(context).loadEntries() }
+                val targets = remember { savedTargets(ProfileStore(context), store, LocalDate.now()) }
+                ProgressContent(sessions, runs, food, targets, repo)
+            } else if (entries.isEmpty()) {
+                Text(
+                    "Nothing logged yet. Finish a workout on the Lift tab or log a run on the Run tab and it will show here.",
+                    modifier = Modifier.padding(16.dp),
+                )
+            } else {
+                LazyColumn(
+                    contentPadding = PaddingValues(16.dp),
+                    verticalArrangement = Arrangement.spacedBy(12.dp),
+                ) {
+                    items(entries) { e ->
+                        when (e) {
+                            is LiftEntry -> LiftCard(e.session, repo) { toDelete = e }
+                            is RunEntry -> RunHistoryCard(e.run) { toDelete = e }
+                        }
                     }
                 }
             }
