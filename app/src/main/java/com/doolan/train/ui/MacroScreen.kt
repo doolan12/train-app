@@ -42,6 +42,12 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
 import com.doolan.train.data.ProfileStore
+import androidx.compose.runtime.mutableIntStateOf
+import com.doolan.train.data.TrainingStore
+import com.doolan.train.training.RunPlanner
+import com.doolan.train.training.formatKm
+import java.time.LocalDate
+import kotlin.math.roundToInt
 import com.doolan.train.macros.ActivityLevel
 import com.doolan.train.macros.Goal
 import com.doolan.train.macros.MacroCalculator
@@ -49,7 +55,9 @@ import com.doolan.train.macros.MacroTargets
 import com.doolan.train.macros.Sex
 
 @Composable
-fun MacroScreen(store: ProfileStore) {
+fun MacroScreen(store: ProfileStore, trainingStore: TrainingStore) {
+    val weekPlan = remember { trainingStore.loadWeekPlan() }
+    val runPlan = remember { trainingStore.loadRunProgram() }
     val saved = remember { store.loadProfile() }
     val savedCustom = remember { store.loadCustom() }
 
@@ -69,8 +77,23 @@ fun MacroScreen(store: ProfileStore) {
     var cCarbs by rememberSaveable { mutableStateOf(savedCustom?.carbsG?.toString() ?: "") }
     var savedMessage by remember { mutableStateOf<String?>(null) }
 
-    val (profile, problem) = MacroCalculator.parseProfile(age, sex, height, weight, activity, goal, days)
-    val result = profile?.let { MacroCalculator.calculate(it, allowBelowFloor) }
+    var useWeekPlan by rememberSaveable { mutableStateOf(store.useWeekPlan) }
+    var sport by rememberSaveable { mutableIntStateOf(store.sportSessions) }
+
+    // With a Week plan: activity comes from weights + other sport, and running is added from distance.
+    val planActive = weekPlan != null && useWeekPlan
+    val liftDays = weekPlan?.liftDays ?: 0
+    val weeklyKm = if (planActive && (weekPlan?.runsPerWeek ?: 0) > 0 && runPlan != null) {
+        val wk = RunPlanner.weekNumber(runPlan, LocalDate.now()).coerceIn(1, runPlan.weeks.size)
+        runPlan.weeks[wk - 1].totalKm
+    } else {
+        0.0
+    }
+    val effectiveActivity = if (planActive) MacroCalculator.activityFromSessions(liftDays + sport) else activity
+
+    val (profile, problem) = MacroCalculator.parseProfile(age, sex, height, weight, effectiveActivity, goal, days)
+    val runKcal = profile?.let { MacroCalculator.runKcalPerDay(it.weightKg, weeklyKm) } ?: 0.0
+    val result = profile?.let { MacroCalculator.calculate(it, allowBelowFloor, runKcal) }
 
     val customTargets = run {
         val c = cCal.toIntOrNull()
@@ -99,15 +122,37 @@ fun MacroScreen(store: ProfileStore) {
             NumberField("Bodyweight", weight, { weight = it; savedMessage = null }, "kg")
 
             SectionTitle("Activity level")
-            ActivityLevel.entries.forEach { level ->
-                Row(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .selectable(selected = activity == level, onClick = { activity = level; savedMessage = null }),
-                    verticalAlignment = Alignment.CenterVertically,
-                ) {
-                    RadioButton(selected = activity == level, onClick = { activity = level; savedMessage = null })
-                    Text(level.label)
+            if (weekPlan != null) {
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Text("Use my week plan", modifier = Modifier.weight(1f))
+                    Switch(checked = useWeekPlan, onCheckedChange = { useWeekPlan = it; savedMessage = null })
+                }
+            }
+            if (planActive) {
+                Text("Other sport each week, like soccer", style = MaterialTheme.typography.labelLarge)
+                ChipRow((0..7).map { it.toString() }, sport) { sport = it; savedMessage = null }
+                Text(
+                    "$liftDays weights + $sport other sport = ${effectiveActivity.label}." +
+                        if (weeklyKm > 0) " Running this week (${formatKm(weeklyKm)} km) is added on top." else "",
+                    style = MaterialTheme.typography.bodySmall,
+                )
+            } else {
+                ActivityLevel.entries.forEach { level ->
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .selectable(selected = activity == level, onClick = { activity = level; savedMessage = null }),
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        RadioButton(selected = activity == level, onClick = { activity = level; savedMessage = null })
+                        Text(level.label)
+                    }
+                }
+                if (weekPlan == null) {
+                    Text(
+                        "Tip: make a plan on the Week tab and your activity can be worked out from it.",
+                        style = MaterialTheme.typography.bodySmall,
+                    )
                 }
             }
 
@@ -127,6 +172,13 @@ fun MacroScreen(store: ProfileStore) {
                 SectionTitle("Your daily targets")
                 Text("Resting burn (BMR): ${result.bmr} kcal")
                 Text("Maintenance: ${result.maintenance} kcal")
+                if (runKcal > 0) {
+                    Text(
+                        "Includes running: about +${runKcal.roundToInt()} kcal a day " +
+                            "(${formatKm(weeklyKm)} km this week, spread over 7 days)",
+                        style = MaterialTheme.typography.bodySmall,
+                    )
+                }
 
                 if (result.belowFloor) {
                     WarningCard(
@@ -178,7 +230,10 @@ fun MacroScreen(store: ProfileStore) {
 
             Button(
                 onClick = {
-                    profile?.let { store.saveProfile(it) }
+                    // Keep the hand-picked activity level, so switching the week plan off restores it.
+                    profile?.let { store.saveProfile(it.copy(activity = activity)) }
+                    store.useWeekPlan = useWeekPlan
+                    store.sportSessions = sport
                     store.allowBelowFloor = allowBelowFloor
                     store.useCustom = useCustom
                     customTargets?.let { store.saveCustom(it) }

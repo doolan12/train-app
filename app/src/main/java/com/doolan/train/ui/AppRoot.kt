@@ -80,7 +80,7 @@ fun AppRoot(profileStore: ProfileStore, trainingStore: TrainingStore) {
                 TAB_LIFT -> TrainScreen(trainingStore, profileStore, repo)
                 TAB_RUN -> RunScreen(trainingStore)
                 3 -> HistoryScreen(trainingStore, repo)
-                else -> MacroScreen(profileStore)
+                else -> MacroScreen(profileStore, trainingStore)
             }
         }
     }

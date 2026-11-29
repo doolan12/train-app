@@ -71,9 +71,31 @@ object MacroCalculator {
      * @param allowBelowFloor set true only after the user has seen the warning
      *        and chosen to use the lower number anyway.
      */
-    fun calculate(p: Profile, allowBelowFloor: Boolean = false): MacroResult {
+    /** Rough energy cost of running: about 1 kcal per kg of bodyweight per km. */
+    const val RUN_KCAL_PER_KG_PER_KM = 1.0
+
+    /**
+     * Activity level from weights and sport sessions in a week. Runs are left out here
+     * because their calories are added separately from distance.
+     */
+    fun activityFromSessions(nonRunSessions: Int): ActivityLevel = when {
+        nonRunSessions <= 0 -> ActivityLevel.SEDENTARY
+        nonRunSessions <= 3 -> ActivityLevel.LIGHT
+        nonRunSessions <= 5 -> ActivityLevel.MODERATE
+        nonRunSessions <= 7 -> ActivityLevel.VERY
+        else -> ActivityLevel.EXTRA
+    }
+
+    /** Running calories for the week, spread evenly over 7 days. */
+    fun runKcalPerDay(weightKg: Double, weeklyKm: Double): Double =
+        weightKg * weeklyKm * RUN_KCAL_PER_KG_PER_KM / 7.0
+
+    /**
+     * @param extraKcalPerDay added to maintenance before the goal is applied (e.g. running).
+     */
+    fun calculate(p: Profile, allowBelowFloor: Boolean = false, extraKcalPerDay: Double = 0.0): MacroResult {
         val bmr = bmr(p)
-        val maintenance = bmr * p.activity.multiplier
+        val maintenance = bmr * p.activity.multiplier + extraKcalPerDay
         val raw = maintenance * p.goal.factor
         val floor = calorieFloor(p.sex)
         val below = raw < floor

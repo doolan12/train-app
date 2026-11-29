@@ -69,6 +69,27 @@ class MacroCalculatorTest {
     }
 
     @Test
+    fun activityComesFromWeightsAndSportSessions() {
+        assertEquals(ActivityLevel.SEDENTARY, MacroCalculator.activityFromSessions(0))
+        assertEquals(ActivityLevel.LIGHT, MacroCalculator.activityFromSessions(3))
+        assertEquals(ActivityLevel.MODERATE, MacroCalculator.activityFromSessions(5)) // 3 weights + 2 soccer
+        assertEquals(ActivityLevel.VERY, MacroCalculator.activityFromSessions(6))
+        assertEquals(ActivityLevel.EXTRA, MacroCalculator.activityFromSessions(8))
+    }
+
+    @Test
+    fun runningCaloriesAreAddedBeforeTheGoal() {
+        // 81 kg * 20 km / 7 = 231.4 kcal a day
+        assertEquals(231.43, MacroCalculator.runKcalPerDay(81.0, 20.0), 0.01)
+        val extra = MacroCalculator.runKcalPerDay(81.0, 20.0)
+        val maintain = MacroCalculator.calculate(man, extraKcalPerDay = extra)
+        assertEquals(2975, maintain.maintenance) // 2743.5 + 231.4
+        assertEquals(2975, maintain.targets.calories)
+        val cut = MacroCalculator.calculate(man.copy(goal = Goal.LOSE_SLOW), extraKcalPerDay = extra)
+        assertEquals(2677, cut.targets.calories) // 2974.9 * 0.9
+    }
+
+    @Test
     fun carbsNeverGoNegative() {
         val t = MacroCalculator.split(calories = 1000.0, weightKg = 150.0)
         assertEquals(0, t.carbsG)

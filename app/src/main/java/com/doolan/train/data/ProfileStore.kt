@@ -42,6 +42,16 @@ class ProfileStore(context: Context) {
         get() = prefs.getBoolean("allow_below_floor", false)
         set(v) { prefs.edit().putBoolean("allow_below_floor", v).apply() }
 
+    /** Work out activity from the Week plan instead of the ticked activity level. */
+    var useWeekPlan: Boolean
+        get() = prefs.getBoolean("use_week_plan", true)
+        set(v) { prefs.edit().putBoolean("use_week_plan", v).apply() }
+
+    /** Soccer or other sport sessions per week, not in the training plan. */
+    var sportSessions: Int
+        get() = prefs.getInt("sport_sessions", 0)
+        set(v) { prefs.edit().putInt("sport_sessions", v).apply() }
+
     var useCustom: Boolean
         get() = prefs.getBoolean("use_custom", false)
         set(v) { prefs.edit().putBoolean("use_custom", v).apply() }
