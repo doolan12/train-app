@@ -25,10 +25,10 @@ enum class Provider(val label: String, val baseUrl: String, val fallbackModel: S
         "Free tier available. Google may use free-tier conversations to improve its products.",
     ),
     GROQ("Groq", "https://api.groq.com/openai/v1/", "llama-3.3-70b-versatile", "Free tier available."),
-    OPENROUTER("OpenRouter", "https://openrouter.ai/api/v1/", "openrouter/auto", "Some models are free (names end in :free)."),
+    OPENROUTER("OpenRouter", "https://openrouter.ai/api/v1/", "openrouter/free", "Free models only cost nothing; their names end in :free."),
     OPENAI("OpenAI", "https://api.openai.com/v1/", "gpt-4o-mini", "Paid per use."),
     CLAUDE("Claude (Anthropic)", "https://api.anthropic.com/v1/", "claude-haiku-5-5", "Paid per use."),
-    CUSTOM("Other", "", "", "Any service with an OpenAI-compatible address."),
+    CUSTOM("Other", "", "", "Any other free service with an OpenAI-compatible address."),
 }
 
 @Serializable

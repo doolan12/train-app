@@ -13,8 +13,8 @@ android {
         applicationId = "com.doolan.train"
         minSdk = 26 // Android 8.0
         targetSdk = 35
-        versionCode = 14
-        versionName = "0.6.4"
+        versionCode = 15
+        versionName = "0.6.5"
     }
 
     // A fixed key, so each new APK installs over the last one and keeps your data.

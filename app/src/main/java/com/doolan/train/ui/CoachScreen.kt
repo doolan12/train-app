@@ -64,6 +64,9 @@ import java.time.format.DateTimeFormatter
 
 private val STAMP = DateTimeFormatter.ofPattern("yyyy-MM-dd'T'HH:mm")
 
+/** Only services with a free tier are offered. "Other" is for any further free service. */
+private val FREE_PROVIDERS = listOf(Provider.GEMINI, Provider.GROQ, Provider.OPENROUTER, Provider.CUSTOM)
+
 private val SUGGESTIONS = listOf(
     "How's my week looking?",
     "Am I eating enough protein?",
@@ -326,11 +329,11 @@ private fun CoachSettings(store: CoachStore, onBack: () -> Unit, onSaved: () -> 
                 .padding(16.dp),
             verticalArrangement = Arrangement.spacedBy(10.dp),
         ) {
-            Text("Connect the coach to an AI service using your own key.")
+            Text("Connect the coach to a free AI service using your own free key.")
 
             SectionTitle("AI service")
-            ChipRow(Provider.entries.map { it.label }, provider.ordinal) {
-                val next = Provider.entries[it]
+            ChipRow(FREE_PROVIDERS.map { it.label }, FREE_PROVIDERS.indexOf(provider).coerceAtLeast(0)) {
+                val next = FREE_PROVIDERS[it]
                 if (model.isBlank() || Provider.entries.any { p -> p.fallbackModel == model }) model = next.fallbackModel
                 provider = next
                 status = null
