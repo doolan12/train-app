@@ -43,7 +43,10 @@ import com.doolan.train.coach.PlannedFood
 import com.doolan.train.data.CoachStore
 import com.doolan.train.data.FoodStore
 import com.doolan.train.data.TrainingStore
+import com.doolan.train.food.AustralianFoods
 import com.doolan.train.food.FoodApi
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
 import com.doolan.train.food.FoodApiException
 import com.doolan.train.food.FoodEntry
 import com.doolan.train.food.FoodMath
@@ -178,6 +181,7 @@ fun MealPlanScreen(
         error = null
         scope.launch {
             val key = foodStore.usdaKey
+            val auFoods = withContext(Dispatchers.Default) { AustralianFoods.load(context) }
             var limitHit = false
             var failures = 0
             val toCheck = p.items.count { !it.checked }
@@ -185,7 +189,10 @@ fun MealPlanScreen(
             val updated = p.items.map { item ->
                 if (item.checked || limitHit) return@map item
                 done++
-                checkStatus = "Checking $done of $toCheck with USDA…"
+                checkStatus = "Checking $done of $toCheck…"
+                // Australian database first (offline, no limits); USDA only if nothing close is found.
+                val au = MealPlanner.chooseMatch(item.food, AustralianFoods.bestMatches(auFoods, item.food.name))
+                if (au != null) return@map MealPlanner.applyMatch(item, au)
                 val result = runCatching { FoodApi.searchUsda(MealPlanner.usdaQuery(item.food.name), key) }
                 val code = (result.exceptionOrNull() as? FoodApiException)?.code
                 if (code == 403 || code == 429) limitHit = true
@@ -280,10 +287,10 @@ fun MealPlanScreen(
                         onClick = { checkWithUsda() },
                         enabled = !checking && !loading,
                         modifier = Modifier.fillMaxWidth(),
-                    ) { Text("Check values with USDA") }
+                    ) { Text("Check values") }
                     Text(
-                        "Swaps the AI's guesses for USDA figures where a close match is found. " +
-                            "Uses one USDA search per food.",
+                        "Swaps the AI's guesses for figures from the Australian food database, or USDA if there's " +
+                            "no Australian match. Only USDA lookups use your daily USDA searches.",
                         style = MaterialTheme.typography.bodySmall,
                     )
                 }
@@ -350,7 +357,7 @@ private fun PlanPreview(
                         )
                         if (item.checked) {
                             Text(
-                                item.usdaMatch?.let { "USDA: $it" } ?: "AI estimate (no close USDA match)",
+                                item.usdaMatch ?: "AI estimate (no close database match)",
                                 style = MaterialTheme.typography.labelSmall,
                                 color = MaterialTheme.colorScheme.primary,
                             )

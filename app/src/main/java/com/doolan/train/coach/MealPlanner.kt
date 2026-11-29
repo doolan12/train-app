@@ -124,14 +124,17 @@ object MealPlanner {
         }
     }
 
-    /** Swaps in the USDA values (keeping the friendly name and amount), or marks it as checked with no match. */
+    /**
+     * Swaps in the database values (keeping the friendly name and amount), or marks it as checked with no match.
+     * [PlannedFood.usdaMatch] becomes a label like "Australia (FSANZ): Beef, mince, lower fat, raw".
+     */
     fun applyMatch(item: PlannedFood, match: FoodItem?): PlannedFood =
         if (match == null) {
             item.copy(checked = true)
         } else {
             item.copy(
-                food = match.copy(name = item.food.name, source = "USDA"),
-                usdaMatch = match.name,
+                food = match.copy(name = item.food.name),
+                usdaMatch = "${match.source}: ${match.name}",
                 checked = true,
             )
         }

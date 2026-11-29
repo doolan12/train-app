@@ -46,7 +46,10 @@ import androidx.compose.ui.unit.dp
 import com.doolan.train.data.FoodStore
 import com.doolan.train.data.ProfileStore
 import com.doolan.train.data.TrainingStore
+import com.doolan.train.food.AustralianFoods
 import com.doolan.train.food.FoodApi
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
 import com.doolan.train.food.FoodApiException
 import com.doolan.train.food.FoodEntry
 import com.doolan.train.food.FoodItem
@@ -298,14 +301,18 @@ private fun AddFoodScreen(
         loading = true
         message = null
         scope.launch {
+            // Australian foods first: built into the app, so they show straight away, even offline.
+            val au = withContext(Dispatchers.Default) { AustralianFoods.search(AustralianFoods.load(context), q) }
+            results = au
             coroutineScope {
                 val usda = async { runCatching { FoodApi.searchUsda(q, foodStore.usdaKey) } }
                 val off = async { runCatching { FoodApi.searchOpenFoodFacts(q) } }
                 val u = usda.await()
                 val o = off.await()
-                results = u.getOrDefault(emptyList()) + o.getOrDefault(emptyList())
+                results = au + o.getOrDefault(emptyList()) + u.getOrDefault(emptyList())
                 message = when {
-                    u.isFailure && o.isFailure -> "Couldn't reach the food databases. Check your internet and try again."
+                    u.isFailure && o.isFailure && au.isEmpty() ->
+                        "No Australian match, and the online databases couldn't be reached. Check your internet."
                     u.isFailure && (u.exceptionOrNull() as? FoodApiException)?.code.let { it == 403 || it == 429 } ->
                         "USDA search limit reached for now. Add your own free key (below) for more searches."
                     results.isNullOrEmpty() -> "No matches. Try fewer words, or enter it manually."
@@ -403,6 +410,13 @@ private fun AddFoodScreen(
                         }
                         HorizontalDivider()
                     }
+                }
+                item {
+                    Text(
+                        AustralianFoods.CREDIT + " Other foods: Open Food Facts and USDA FoodData Central.",
+                        style = MaterialTheme.typography.labelSmall,
+                        modifier = Modifier.padding(top = 8.dp),
+                    )
                 }
                 item {
                     TextButton(onClick = { keyDialog = true }) {

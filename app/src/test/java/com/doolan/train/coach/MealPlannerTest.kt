@@ -112,7 +112,7 @@ class MealPlannerTest {
         assertEquals("USDA", checked.food.source)
         assertEquals(7.0, checked.food.fat100, 0.0)
         assertEquals(180.0, checked.grams, 0.0)
-        assertEquals(usda.name, checked.usdaMatch)
+        assertEquals("USDA: " + usda.name, checked.usdaMatch)
         val none = MealPlanner.applyMatch(item, null)
         assertTrue(none.checked)
         assertEquals(MealPlanner.SOURCE, none.food.source)
