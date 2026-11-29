@@ -44,6 +44,7 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalUriHandler
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
@@ -52,6 +53,7 @@ import com.doolan.train.data.TrainingStore
 import com.doolan.train.training.Draft
 import com.doolan.train.training.DraftExercise
 import com.doolan.train.training.DraftSet
+import com.doolan.train.training.ExerciseImages
 import com.doolan.train.training.ExerciseLog
 import com.doolan.train.training.ExerciseRepo
 import com.doolan.train.training.LiftGoal
@@ -423,6 +425,7 @@ private fun ExerciseCard(
     onSwap: () -> Unit,
 ) {
     var showHow by rememberSaveable(ex.exerciseId) { mutableStateOf(false) }
+    val uriHandler = LocalUriHandler.current
     val last = Progression.lastLog(ex.exerciseId, sessions)
 
     Card(Modifier.fillMaxWidth()) {
@@ -447,6 +450,11 @@ private fun ExerciseCard(
 
             TextButton(onClick = { showHow = !showHow }) { Text(if (showHow) "Hide how-to" else "How to do it") }
             if (showHow) {
+                repo.get(ex.exerciseId)?.let { exercise -> ExerciseAnimation(exercise) }
+                OutlinedButton(
+                    onClick = { uriHandler.openUri(ExerciseImages.videoSearchUrl(repo.name(ex.exerciseId))) },
+                    modifier = Modifier.fillMaxWidth(),
+                ) { Text("Watch video on YouTube") }
                 val steps = repo.get(ex.exerciseId)?.instructions.orEmpty()
                 if (steps.isEmpty()) Text("No instructions for this one.", style = MaterialTheme.typography.bodySmall)
                 steps.forEachIndexed { n, line ->

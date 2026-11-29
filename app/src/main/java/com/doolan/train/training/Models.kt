@@ -14,6 +14,8 @@ data class Exercise(
     val primaryMuscles: List<String> = emptyList(),
     val secondaryMuscles: List<String> = emptyList(),
     val instructions: List<String> = emptyList(),
+    /** Start and end photos, e.g. "Hack_Squat/0.jpg". */
+    val images: List<String> = emptyList(),
 )
 
 enum class LiftGoal(val label: String) {
