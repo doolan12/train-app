@@ -143,10 +143,12 @@ object CoachContext {
                     )
                 }
             }
-            appendLine("Swap options (same main muscle):")
-            ids.forEach { id ->
-                val opts = d.swapOptions(id).take(8)
-                if (opts.isNotEmpty()) appendLine("  ${d.exerciseName(id)}: ${opts.joinToString(", ")}")
+            val swaps = ids.mapNotNull { id ->
+                d.swapOptions(id).take(8).takeIf { it.isNotEmpty() }?.let { "  ${d.exerciseName(id)}: ${it.joinToString(", ")}" }
+            }
+            if (swaps.isNotEmpty()) {
+                appendLine("Swap options (same main muscle):")
+                swaps.forEach { appendLine(it) }
             }
         } ?: appendLine("Weights: no programme yet.")
 
@@ -183,7 +185,7 @@ object CoachContext {
             appendLine(
                 "Recent runs: " + recentRuns.joinToString("; ") {
                     "${it.date} ${it.type.label} ${formatKm(it.distanceKm)} km in ${formatDuration(it.durationSec)} " +
-                        "(${formatPace(it.distanceKm, it.durationSec)}, planned ${formatKm(it.plannedKm)} km)"
+                        "(${formatPace(it.distanceKm, it.durationSec)}), planned ${formatKm(it.plannedKm)} km"
                 } + ".",
             )
         }
