@@ -89,8 +89,12 @@ object CoachApi {
             fallbacks = { if (isGemini(base)) geminiFallbacksFor(base, apiKey, model) else emptyList() },
             wait = { delay(it) },
             onAttempt = onAttempt,
-        ) { m -> sendChat(base, apiKey, m, system, history.takeLast(HISTORY), lowThinking = isGemini(base)) }
-        val reply = parseReply(text) ?: throw CoachException("The AI sent back an empty answer. Try again.")
+        ) { m -> sendChat(base, apiKey, m, system, history.takeLast(HISTORY), lowThinking = true) }
+        val reply = parseReply(text) ?: throw CoachException(
+            "The AI sent back an empty answer" +
+                (finishReason(text)?.let { " (reason: $it)" } ?: "") +
+                ". Try again, or pick a different model in Coach settings.",
+        )
         return ChatResult(reply, used)
     }
 
@@ -209,6 +213,7 @@ object CoachApi {
 
     fun requestBody(model: String, system: String, history: List<ChatMessage>, reasoningEffort: String? = null): String = buildJsonObject {
         put("model", model)
+        put("max_tokens", MAX_TOKENS)
         if (reasoningEffort != null) put("reasoning_effort", reasoningEffort)
         putJsonArray("messages") {
             addJsonObject {
@@ -224,11 +229,28 @@ object CoachApi {
         }
     }.toString()
 
+    /** Room for a full answer, including any thinking the model does first. */
+    const val MAX_TOKENS = 8192
+
     fun parseReply(text: String): String? {
         val root = runCatching { json.parseToJsonElement(text) }.getOrNull() as? JsonObject ?: return null
         val choice = (root["choices"] as? JsonArray)?.firstOrNull() as? JsonObject ?: return null
         val message = choice["message"] as? JsonObject ?: return null
-        return (message["content"] as? JsonPrimitive)?.content?.trim()?.takeIf { it.isNotEmpty() }
+        val content = when (val c = message["content"]) {
+            is JsonPrimitive -> if (c.isString) c.content else null
+            // Some services send the answer as a list of parts: [{"type":"text","text":"..."}]
+            is JsonArray -> c.mapNotNull { part -> ((part as? JsonObject)?.get("text") as? JsonPrimitive)?.content }
+                .joinToString("")
+            else -> null
+        }
+        return content?.trim()?.takeIf { it.isNotEmpty() }
+    }
+
+    /** Why the service stopped, e.g. "length" when it ran out of room. */
+    fun finishReason(text: String): String? {
+        val root = runCatching { json.parseToJsonElement(text) }.getOrNull() as? JsonObject ?: return null
+        val choice = (root["choices"] as? JsonArray)?.firstOrNull() as? JsonObject ?: return null
+        return (choice["finish_reason"] as? JsonPrimitive)?.takeIf { it.isString }?.content
     }
 
     fun parseModels(text: String): List<String> {

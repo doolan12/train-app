@@ -172,4 +172,21 @@ class CoachApiTest {
         assertEquals("meta-llama/llama-3.3-70b-instruct:free", CoachApi.chooseChatModel(Provider.OPENROUTER, router))
         assertNull(CoachApi.chooseChatModel(Provider.OPENROUTER, listOf("openai/gpt-5")))
     }
+
+    @Test
+    fun readsReplyPartsAndExplainsEmptyAnswers() {
+        val parts = """{"choices":[{"message":{"role":"assistant","content":[{"type":"text","text":"Hello "},{"type":"text","text":"there"}]}}]}"""
+        assertEquals("Hello there", CoachApi.parseReply(parts))
+        val empty = """{"choices":[{"finish_reason":"length","message":{"role":"assistant","content":"","reasoning":"thinking..."}}]}"""
+        assertNull(CoachApi.parseReply(empty))
+        assertEquals("length", CoachApi.finishReason(empty))
+        val nullContent = """{"choices":[{"message":{"role":"assistant","content":null}}]}"""
+        assertNull(CoachApi.parseReply(nullContent))
+    }
+
+    @Test
+    fun requestAsksForRoomToAnswer() {
+        val root = Json.parseToJsonElement(CoachApi.requestBody("m", "s", emptyList())).jsonObject
+        assertEquals(CoachApi.MAX_TOKENS.toString(), root["max_tokens"]!!.jsonPrimitive.content)
+    }
 }
