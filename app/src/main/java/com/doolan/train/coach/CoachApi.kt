@@ -38,6 +38,10 @@ data class ChatMessage(
     val content: String,
     /** Local date-time, e.g. 2026-11-29T14:53 */
     val time: String = "",
+    /** Changes the coach suggested in this reply, as JSON (see CoachActions). */
+    val actions: String? = null,
+    /** Which of those changes were applied (0-based). */
+    val applied: List<Int> = emptyList(),
 )
 
 class CoachException(message: String, val code: Int = 0) : Exception(message)
