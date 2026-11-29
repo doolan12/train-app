@@ -38,6 +38,7 @@ import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBar
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -84,12 +85,25 @@ fun WeekScreen(store: TrainingStore, profileStore: ProfileStore, onOpenTab: (Int
     val sessions = remember { store.loadSessions() }
     val runs = remember { store.loadRuns() }
     var planning by remember { mutableStateOf(false) }
+    var coach by remember { mutableStateOf(false) }
     val today = LocalDate.now()
+
+    if (coach) {
+        CoachScreen(profileStore, store) { coach = false }
+        return
+    }
 
     val w = week
     val showSetup = w == null || planning
 
-    Scaffold(topBar = { TopAppBar(title = { Text(if (showSetup) "Plan my week" else "This week") }) }) { padding ->
+    Scaffold(
+        topBar = {
+            TopAppBar(
+                title = { Text(if (showSetup) "Plan my week" else "This week") },
+                actions = { TextButton(onClick = { coach = true }) { Text("Coach") } },
+            )
+        },
+    ) { padding ->
         Box(
             Modifier
                 .fillMaxSize()
