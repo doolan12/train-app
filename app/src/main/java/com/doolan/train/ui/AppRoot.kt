@@ -41,7 +41,7 @@ private val TABS = listOf(
     Tab("Lift", Icons.Filled.PlayArrow),
     Tab("Run", Icons.Filled.LocationOn),
     Tab("History", Icons.Filled.DateRange),
-    Tab("Macros", Icons.Filled.Favorite),
+    Tab("Food", Icons.Filled.Favorite),
 )
 
 @Composable
@@ -80,7 +80,7 @@ fun AppRoot(profileStore: ProfileStore, trainingStore: TrainingStore) {
                 TAB_LIFT -> TrainScreen(trainingStore, profileStore, repo)
                 TAB_RUN -> RunScreen(trainingStore)
                 3 -> HistoryScreen(trainingStore, repo)
-                else -> MacroScreen(profileStore, trainingStore)
+                else -> FoodScreen(profileStore, trainingStore)
             }
         }
     }

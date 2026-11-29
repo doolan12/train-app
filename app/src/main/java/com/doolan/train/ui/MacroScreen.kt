@@ -29,6 +29,7 @@ import androidx.compose.material3.RadioButton
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBar
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -55,7 +56,7 @@ import com.doolan.train.macros.MacroTargets
 import com.doolan.train.macros.Sex
 
 @Composable
-fun MacroScreen(store: ProfileStore, trainingStore: TrainingStore) {
+fun MacroScreen(store: ProfileStore, trainingStore: TrainingStore, onBack: (() -> Unit)? = null) {
     val weekPlan = remember { trainingStore.loadWeekPlan() }
     val runPlan = remember { trainingStore.loadRunProgram() }
     val saved = remember { store.loadProfile() }
@@ -104,7 +105,12 @@ fun MacroScreen(store: ProfileStore, trainingStore: TrainingStore) {
     }
 
     Scaffold(
-        topBar = { TopAppBar(title = { Text("Macro calculator") }) },
+        topBar = {
+            TopAppBar(
+                title = { Text("Targets") },
+                navigationIcon = { if (onBack != null) TextButton(onClick = onBack) { Text("‹ Back") } },
+            )
+        },
     ) { padding ->
         Column(
             modifier = Modifier

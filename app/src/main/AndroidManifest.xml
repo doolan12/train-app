@@ -12,6 +12,11 @@
         android:label="Train"
         android:theme="@android:style/Theme.Material.Light.NoActionBar">
 
+        <!-- Download the barcode scanner when the app is installed, so it's ready the first time. -->
+        <meta-data
+            android:name="com.google.mlkit.vision.DEPENDENCIES"
+            android:value="barcode_ui" />
+
         <activity
             android:name=".MainActivity"
             android:exported="true"
