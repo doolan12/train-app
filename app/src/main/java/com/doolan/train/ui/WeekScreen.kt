@@ -2,7 +2,16 @@
 
 package com.doolan.train.ui
 
+import android.Manifest
+import android.os.Build
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.clickable
+import androidx.compose.material3.Switch
+import androidx.compose.ui.platform.LocalContext
+import com.doolan.train.reminders.ReminderStore
+import com.doolan.train.reminders.WeeklyReminder
+import com.doolan.train.training.ReminderTime
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -377,6 +386,62 @@ private fun WeekHome(
         }
         item {
             OutlinedButton(onClick = onReplan, modifier = Modifier.fillMaxWidth()) { Text("Re-plan my week") }
+        }
+        item { ReminderCard() }
+    }
+}
+
+@Composable
+private fun ReminderCard() {
+    val context = LocalContext.current
+    val store = remember { ReminderStore(context) }
+    var enabled by remember { mutableStateOf(store.enabled && WeeklyReminder.hasPermission(context)) }
+    var hour by remember { mutableIntStateOf(store.hour) }
+    var blocked by remember { mutableStateOf(false) }
+
+    fun save(on: Boolean, h: Int) {
+        WeeklyReminder.apply(context, on, h)
+        enabled = on
+        hour = h
+    }
+
+    val askPermission = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { granted ->
+        blocked = !granted
+        save(granted, hour)
+    }
+
+    Card(Modifier.fillMaxWidth()) {
+        Column(Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Text("Sunday reminder", fontWeight = FontWeight.Bold, modifier = Modifier.weight(1f))
+                Switch(
+                    checked = enabled,
+                    onCheckedChange = { on ->
+                        if (on && !WeeklyReminder.hasPermission(context) && Build.VERSION.SDK_INT >= 33) {
+                            askPermission.launch(Manifest.permission.POST_NOTIFICATIONS)
+                        } else {
+                            save(on, hour)
+                        }
+                    },
+                )
+            }
+            Text(
+                "A notification on your phone every Sunday evening to plan your training week.",
+                style = MaterialTheme.typography.bodySmall,
+            )
+            if (enabled) {
+                ChipRow(
+                    ReminderTime.HOURS.map { ReminderTime.label(it) },
+                    ReminderTime.HOURS.indexOf(hour).coerceAtLeast(0),
+                ) { save(true, ReminderTime.HOURS[it]) }
+                Text("Next reminder: Sunday at ${ReminderTime.label(hour)}.", style = MaterialTheme.typography.bodySmall)
+            }
+            if (blocked) {
+                WarningText(
+                    "Notifications are blocked for this app. To allow them, open your phone's Settings, " +
+                        "then Apps, Train, Notifications.",
+                )
+            }
         }
     }
 }

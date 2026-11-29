@@ -3,6 +3,8 @@
 
     <!-- Only used to load photos for exercises that aren't built into the app. -->
     <uses-permission android:name="android.permission.INTERNET" />
+    <!-- For the optional Sunday "plan your week" reminder. -->
+    <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
 
     <application
         android:allowBackup="true"
