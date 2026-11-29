@@ -72,10 +72,13 @@ class CoachActionsTest {
     fun swapReplacesTheExerciseButKeepsSetsAndReps() {
         val change = changeOf(prep(CoachAction.SwapExercise(null, "hack squat", "Leg Press")))
         assertTrue(change.summary, change.summary.startsWith("Swap Hack Squat for Leg Press"))
-        val before = program.days.flatMap { it.slots }.filter { it.exerciseId == "Hack_Squat" }
+        val before = program.days.flatMap { it.slots }
         val after = change.program!!.days.flatMap { it.slots }
         assertTrue(after.none { it.exerciseId == "Hack_Squat" })
-        assertEquals(before.map { it.sets to it.repMin }, after.filter { it.exerciseId == "Leg_Press" }.map { it.sets to it.repMin })
+        before.zip(after).forEach { (b, a) ->
+            if (b.exerciseId == "Hack_Squat") assertEquals("Leg_Press", a.exerciseId)
+            assertEquals(b.copy(exerciseId = a.exerciseId), a)
+        }
     }
 
     @Test
