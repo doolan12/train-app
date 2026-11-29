@@ -27,12 +27,6 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import com.doolan.train.data.Backup
-import com.doolan.train.data.FoodStore
-import com.doolan.train.data.ProfileStore
-import com.doolan.train.data.TrainingStore
-import com.doolan.train.training.LiftGoal
-import com.doolan.train.training.ProgramGenerator
-import com.doolan.train.training.SampleData
 import com.doolan.train.reminders.ReminderStore
 import com.doolan.train.reminders.WeeklyReminder
 import java.time.LocalDate
@@ -48,7 +42,6 @@ fun BackupCard() {
     val context = LocalContext.current
     var message by remember { mutableStateOf<String?>(null) }
     var pending by remember { mutableStateOf<String?>(null) }
-    var askSample by remember { mutableStateOf(false) }
 
     val saveLauncher = rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument("application/json")) { uri ->
         if (uri == null) return@rememberLauncherForActivityResult
@@ -90,57 +83,7 @@ fun BackupCard() {
                 }) { Text("Restore") }
             }
             message?.let { Text(it, style = MaterialTheme.typography.bodySmall) }
-            Text("Testing", fontWeight = FontWeight.Bold)
-            Text(
-                "Fill the app with 8 weeks of made-up workouts, runs, weigh-ins and food, to try out " +
-                    "the charts, history and coach.",
-                style = MaterialTheme.typography.bodySmall,
-            )
-            OutlinedButton(onClick = { askSample = true }) { Text("Fill with sample history") }
         }
-    }
-
-    if (askSample) {
-        AlertDialog(
-            onDismissRequest = { askSample = false },
-            title = { Text("Fill with sample history?") },
-            text = {
-                Text(
-                    "This replaces your logged workouts, runs, weigh-ins and food diary with 8 weeks of made-up " +
-                        "history. Your plans, targets and settings stay as they are.\n\n" +
-                        "To get your real data back later, tap Save backup first, then Restore it when you're done testing.",
-                )
-            },
-            confirmButton = {
-                TextButton(onClick = {
-                    askSample = false
-                    runCatching {
-                        val profileStore = ProfileStore(context)
-                        val trainingStore = TrainingStore(context)
-                        val today = LocalDate.now()
-                        val profile = profileStore.loadProfile()
-                        val sample = SampleData.generate(
-                            today = today,
-                            program = trainingStore.loadProgram()
-                                ?: ProgramGenerator.generate(LiftGoal.HYPERTROPHY, 3, today),
-                            runPlan = trainingStore.loadRunProgram(),
-                            week = trainingStore.loadWeekPlan(),
-                            currentKg = profile?.weightKg ?: 85.0,
-                            losing = (profile?.goal?.factor ?: 1.0) < 1.0,
-                            targets = savedTargets(profileStore, trainingStore, today),
-                        )
-                        trainingStore.saveSessions(sample.sessions)
-                        trainingStore.saveRuns(sample.runs)
-                        trainingStore.saveWeights(sample.weights)
-                        trainingStore.saveDraft(null)
-                        FoodStore(context).saveEntries(sample.food)
-                    }.onSuccess {
-                        context.findActivity()?.recreate() // reload every screen with the new history
-                    }.onFailure { message = "Couldn't make the sample history: ${it.message}" }
-                }) { Text("Fill") }
-            },
-            dismissButton = { TextButton(onClick = { askSample = false }) { Text("Cancel") } },
-        )
     }
 
     pending?.let { text ->

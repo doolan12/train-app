@@ -1,7 +1,6 @@
 package com.doolan.train.data
 
 import android.content.Context
-import com.doolan.train.coach.ChatMessage
 import com.doolan.train.food.FoodEntry
 import com.doolan.train.training.Draft
 import com.doolan.train.training.Program
@@ -50,14 +49,13 @@ object Backup {
         "runs.json" to ListSerializer(RunLog.serializer()),
         "week_plan.json" to WeekPlan.serializer(),
         "food_log.json" to ListSerializer(FoodEntry.serializer()),
-        "coach_chat.json" to ListSerializer(ChatMessage.serializer()),
         "weights.json" to ListSerializer(WeightLog.serializer()),
     )
 
-    private val PREFS = listOf("train_prefs", "food_prefs", "reminder_prefs", "coach_prefs")
+    private val PREFS = listOf("train_prefs", "food_prefs", "reminder_prefs")
 
-    /** Settings left out of backups: your private USDA and AI keys. */
-    val EXCLUDED: Map<String, Set<String>> = mapOf("food_prefs" to setOf("usda_key"), "coach_prefs" to setOf("api_key"))
+    /** Settings left out of backups: your private USDA key. */
+    val EXCLUDED: Map<String, Set<String>> = mapOf("food_prefs" to setOf("usda_key"))
 
     // ---- Android side ----
 

@@ -76,7 +76,7 @@ fun AppRoot(profileStore: ProfileStore, trainingStore: TrainingStore) {
                 .consumeWindowInsets(padding),
         ) {
             when (tab) {
-                0 -> WeekScreen(trainingStore, profileStore, repo) { tab = it }
+                0 -> WeekScreen(trainingStore, profileStore) { tab = it }
                 TAB_LIFT -> TrainScreen(trainingStore, profileStore, repo)
                 TAB_RUN -> RunScreen(trainingStore)
                 3 -> HistoryScreen(trainingStore, repo)

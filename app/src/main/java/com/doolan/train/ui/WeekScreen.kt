@@ -58,7 +58,6 @@ import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
 import com.doolan.train.data.ProfileStore
 import com.doolan.train.data.TrainingStore
-import com.doolan.train.training.ExerciseRepo
 import com.doolan.train.training.LiftGoal
 import com.doolan.train.training.PlannedDay
 import com.doolan.train.training.Program
@@ -83,26 +82,15 @@ private val SHORT_DAYS = listOf("Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun")
 private val WEEK_OF = DateTimeFormatter.ofPattern("d MMM")
 
 @Composable
-fun WeekScreen(store: TrainingStore, profileStore: ProfileStore, repo: ExerciseRepo?, onOpenTab: (Int) -> Unit) {
+fun WeekScreen(store: TrainingStore, profileStore: ProfileStore, onOpenTab: (Int) -> Unit) {
     var week by remember { mutableStateOf(store.loadWeekPlan()) }
     var program by remember { mutableStateOf(store.loadProgram()) }
     var runPlan by remember { mutableStateOf(store.loadRunProgram()) }
     val sessions = remember { store.loadSessions() }
     val runs = remember { store.loadRuns() }
     var planning by remember { mutableStateOf(false) }
-    var coach by remember { mutableStateOf(false) }
     val today = LocalDate.now()
 
-    if (coach) {
-        CoachScreen(profileStore, store, repo) {
-            // The coach may have changed the plans, so read them again.
-            week = store.loadWeekPlan()
-            program = store.loadProgram()
-            runPlan = store.loadRunProgram()
-            coach = false
-        }
-        return
-    }
 
     val w = week
     val showSetup = w == null || planning
@@ -111,7 +99,6 @@ fun WeekScreen(store: TrainingStore, profileStore: ProfileStore, repo: ExerciseR
         topBar = {
             TopAppBar(
                 title = { Text(if (showSetup) "Plan my week" else "This week") },
-                actions = { TextButton(onClick = { coach = true }) { Text("Coach") } },
             )
         },
     ) { padding ->
