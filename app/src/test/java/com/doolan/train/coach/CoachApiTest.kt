@@ -25,6 +25,14 @@ class CoachApiTest {
     }
 
     @Test
+    fun lowThinkingIsOnlySentWhenAsked() {
+        val fast = Json.parseToJsonElement(CoachApi.requestBody("m", "s", emptyList(), "low")).jsonObject
+        assertEquals("low", fast["reasoning_effort"]!!.jsonPrimitive.content)
+        val plain = Json.parseToJsonElement(CoachApi.requestBody("m", "s", emptyList())).jsonObject
+        assertNull(plain["reasoning_effort"])
+    }
+
+    @Test
     fun readsTheReply() {
         val text = """{"choices":[{"index":0,"message":{"role":"assistant","content":"  Eat more protein.  "}}]}"""
         assertEquals("Eat more protein.", CoachApi.parseReply(text))

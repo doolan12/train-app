@@ -39,7 +39,7 @@ data class ChatMessage(
     val time: String = "",
 )
 
-class CoachException(message: String) : Exception(message)
+class CoachException(message: String, val code: Int = 0) : Exception(message)
 
 object CoachApi {
     private val json = Json { ignoreUnknownKeys = true }
@@ -49,9 +49,25 @@ object CoachApi {
 
     fun endpoint(base: String, path: String): String = base.trimEnd('/') + "/" + path
 
-    suspend fun chat(base: String, apiKey: String, model: String, system: String, history: List<ChatMessage>): String {
-        val body = requestBody(model, system, history.takeLast(HISTORY))
-        val text = send(endpoint(base, "chat/completions"), apiKey, body)
+    /**
+     * @param lowThinking ask "thinking" models (like newer Gemini) to think less, so answers come much faster.
+     *        If the model doesn't accept that setting, the request is sent again without it.
+     */
+    suspend fun chat(
+        base: String,
+        apiKey: String,
+        model: String,
+        system: String,
+        history: List<ChatMessage>,
+        lowThinking: Boolean = base.contains("generativelanguage.googleapis.com"),
+    ): String {
+        val url = endpoint(base, "chat/completions")
+        val messages = history.takeLast(HISTORY)
+        val text = try {
+            send(url, apiKey, requestBody(model, system, messages, if (lowThinking) "low" else null))
+        } catch (e: CoachException) {
+            if (lowThinking && e.code == 400) send(url, apiKey, requestBody(model, system, messages, null)) else throw e
+        }
         return parseReply(text) ?: throw CoachException("The AI sent back an empty answer. Try again.")
     }
 
@@ -62,7 +78,7 @@ object CoachApi {
         val conn = URL(url).openConnection() as HttpURLConnection
         try {
             conn.connectTimeout = 15_000
-            conn.readTimeout = 60_000
+            conn.readTimeout = 150_000
             conn.setRequestProperty("Authorization", "Bearer $apiKey")
             conn.setRequestProperty("Content-Type", "application/json")
             if (body != null) {
@@ -73,12 +89,16 @@ object CoachApi {
             val code = conn.responseCode
             val stream = if (code in 200..299) conn.inputStream else conn.errorStream
             val text = stream?.bufferedReader()?.use { it.readText() } ?: ""
-            if (code !in 200..299) throw CoachException(friendlyError(code, text))
+            if (code !in 200..299) throw CoachException(friendlyError(code, text), code)
             text
         } catch (e: CoachException) {
             throw e
+        } catch (e: java.net.SocketTimeoutException) {
+            throw CoachException("The AI took too long to answer. Try again; it's usually quicker the second time.")
+        } catch (e: java.net.UnknownHostException) {
+            throw CoachException("No internet connection. Check your Wi-Fi or mobile data.")
         } catch (e: Exception) {
-            throw CoachException("Couldn't reach the AI. Check your internet and try again.")
+            throw CoachException("Couldn't reach the AI (${e.javaClass.simpleName}: ${e.message?.take(150) ?: "no details"}).")
         } finally {
             conn.disconnect()
         }
@@ -86,8 +106,9 @@ object CoachApi {
 
     // ---- Pure parts (tested without the internet) ----
 
-    fun requestBody(model: String, system: String, history: List<ChatMessage>): String = buildJsonObject {
+    fun requestBody(model: String, system: String, history: List<ChatMessage>, reasoningEffort: String? = null): String = buildJsonObject {
         put("model", model)
+        if (reasoningEffort != null) put("reasoning_effort", reasoningEffort)
         putJsonArray("messages") {
             addJsonObject {
                 put("role", "system")

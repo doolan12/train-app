@@ -206,7 +206,7 @@ fun MealPlanScreen(
             Button(onClick = { makePlan() }, enabled = !loading, modifier = Modifier.fillMaxWidth()) {
                 Text(if (plan == null) "Make a plan" else "Make a different plan")
             }
-            if (loading) Text("Planning your meals…", style = MaterialTheme.typography.bodySmall)
+            if (loading) Text("Planning your meals… this can take up to a minute.", style = MaterialTheme.typography.bodySmall)
             error?.let { WarningText(it) }
 
             plan?.let { p ->
