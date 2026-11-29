@@ -9,6 +9,7 @@ import com.doolan.train.training.RunLog
 import com.doolan.train.training.RunProgram
 import com.doolan.train.training.Session
 import com.doolan.train.training.WeekPlan
+import com.doolan.train.training.WeightLog
 import kotlinx.serialization.KSerializer
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.builtins.ListSerializer
@@ -50,6 +51,7 @@ object Backup {
         "week_plan.json" to WeekPlan.serializer(),
         "food_log.json" to ListSerializer(FoodEntry.serializer()),
         "coach_chat.json" to ListSerializer(ChatMessage.serializer()),
+        "weights.json" to ListSerializer(WeightLog.serializer()),
     )
 
     private val PREFS = listOf("train_prefs", "food_prefs", "reminder_prefs", "coach_prefs")

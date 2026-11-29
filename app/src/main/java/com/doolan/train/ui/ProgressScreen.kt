@@ -17,7 +17,15 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
 import com.doolan.train.food.FoodEntry
 import com.doolan.train.macros.MacroTargets
+import com.doolan.train.training.BodyWeight
 import com.doolan.train.training.ExerciseRepo
+import com.doolan.train.training.WeightLog
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.material3.Button
+import androidx.compose.material3.OutlinedTextField
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.text.input.KeyboardType
 import com.doolan.train.training.Progress
 import com.doolan.train.training.RunLog
 import com.doolan.train.training.Session
@@ -37,6 +45,8 @@ fun ProgressContent(
     food: List<FoodEntry>,
     targets: MacroTargets?,
     repo: ExerciseRepo?,
+    weights: List<WeightLog>,
+    onLogWeight: (Double) -> Unit,
 ) {
     val today = LocalDate.now()
     Column(
@@ -46,6 +56,51 @@ fun ProgressContent(
             .padding(16.dp),
         verticalArrangement = Arrangement.spacedBy(12.dp),
     ) {
+        // ---- Bodyweight ----
+        SectionTitle("Bodyweight")
+        var kg by rememberSaveable { mutableStateOf("") }
+        val entered = kg.toDoubleOrNull()?.takeIf { it in 30.0..300.0 }
+        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            OutlinedTextField(
+                value = kg,
+                onValueChange = { input -> kg = input.filter { it.isDigit() || it == '.' }.take(5) },
+                label = { Text("Today's weight") },
+                suffix = { Text("kg") },
+                singleLine = true,
+                keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
+                modifier = Modifier.weight(1f),
+            )
+            Button(
+                onClick = {
+                    entered?.let(onLogWeight)
+                    kg = ""
+                },
+                enabled = entered != null,
+            ) { Text("Log") }
+        }
+        val avg = BodyWeight.average7(weights, today)
+        if (avg == null) {
+            Text(
+                "Weigh yourself first thing in the morning, a few times a week. Your macros will use your 7-day average.",
+                style = MaterialTheme.typography.bodySmall,
+            )
+        } else {
+            val change = BodyWeight.twoWeekChange(weights, today)
+            Text(
+                "7-day average: ${formatKg(BodyWeight.oneDecimal(avg))} kg" +
+                    (change?.let {
+                        val c = BodyWeight.oneDecimal(it)
+                        when {
+                            c < 0 -> " · down ${formatKg(-c)} kg in 2 weeks"
+                            c > 0 -> " · up ${formatKg(c)} kg in 2 weeks"
+                            else -> " · no change in 2 weeks"
+                        }
+                    } ?: "") + ". Your macros use this average.",
+                style = MaterialTheme.typography.bodySmall,
+            )
+            LineChart(BodyWeight.series(weights, today), { "${formatKg(BodyWeight.oneDecimal(it))} kg" })
+        }
+
         // ---- Lifts ----
         SectionTitle("Lifts")
         val exercises = Progress.loggedExercises(sessions)

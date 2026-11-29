@@ -32,6 +32,7 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.platform.LocalContext
 import com.doolan.train.data.FoodStore
 import com.doolan.train.data.ProfileStore
+import com.doolan.train.training.BodyWeight
 import com.doolan.train.training.ExerciseRepo
 import com.doolan.train.training.RunLog
 import com.doolan.train.training.Session
@@ -69,6 +70,7 @@ fun HistoryScreen(store: TrainingStore, repo: ExerciseRepo?) {
             .sortedByDescending { it.date }
 
     var showProgress by rememberSaveable { mutableStateOf(false) }
+    var weights by remember { mutableStateOf(store.loadWeights()) }
     val context = LocalContext.current
 
     Scaffold(topBar = { TopAppBar(title = { Text("History") }) }) { padding ->
@@ -79,7 +81,19 @@ fun HistoryScreen(store: TrainingStore, repo: ExerciseRepo?) {
             if (showProgress) {
                 val food = remember { FoodStore(context).loadEntries() }
                 val targets = remember { savedTargets(ProfileStore(context), store, LocalDate.now()) }
-                ProgressContent(sessions, runs, food, targets, repo)
+                ProgressContent(sessions, runs, food, targets, repo, weights) { kg ->
+                    val today = LocalDate.now()
+                    val list = BodyWeight.upsert(weights, today, kg)
+                    weights = list
+                    store.saveWeights(list)
+                    // Keep the macro calculator on the 7-day average, not one day's reading.
+                    val profileStore = ProfileStore(context)
+                    val avg = BodyWeight.average7(list, today)
+                    val profile = profileStore.loadProfile()
+                    if (profile != null && avg != null) {
+                        profileStore.saveProfile(profile.copy(weightKg = BodyWeight.oneDecimal(avg)))
+                    }
+                }
             } else if (entries.isEmpty()) {
                 Text(
                     "Nothing logged yet. Finish a workout on the Lift tab or log a run on the Run tab and it will show here.",
