@@ -27,6 +27,11 @@ class FoodStore(context: Context) {
         }
     }
 
+    /** Food likes, dislikes and things to avoid, given to the AI meal planner. */
+    var mealPrefs: String
+        get() = prefs.getString("meal_prefs", "") ?: ""
+        set(v) { prefs.edit().putString("meal_prefs", v.take(500)).apply() }
+
     var usdaKey: String
         get() = prefs.getString("usda_key", "") ?: ""
         set(v) { prefs.edit().putString("usda_key", v.trim()).apply() }

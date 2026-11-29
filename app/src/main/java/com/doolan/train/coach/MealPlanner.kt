@@ -1,0 +1,107 @@
+package com.doolan.train.coach
+
+import com.doolan.train.food.FoodEntry
+import com.doolan.train.food.FoodItem
+import com.doolan.train.food.FoodMath
+import com.doolan.train.food.Meal
+import com.doolan.train.macros.MacroTargets
+import kotlinx.serialization.json.Json
+import kotlinx.serialization.json.JsonArray
+import kotlinx.serialization.json.JsonObject
+import kotlinx.serialization.json.JsonPrimitive
+import kotlin.math.abs
+import kotlin.math.max
+import kotlin.math.roundToInt
+
+data class PlannedFood(val meal: Meal, val food: FoodItem, val grams: Double)
+
+data class MealPlan(val items: List<PlannedFood>, val note: String? = null)
+
+/** Asks the AI for a day of meals that fits your targets, then checks and tidies the answer. */
+object MealPlanner {
+    const val SOURCE = "AI estimate"
+
+    /** Plans more than this far off the calorie target get their amounts scaled. */
+    const val TOLERANCE = 0.05
+
+    private val json = Json { ignoreUnknownKeys = true }
+
+    fun systemPrompt(target: MacroTargets, meals: List<Meal>, preferences: String, todayTraining: String?): String =
+        listOf(
+            "You are a meal planner inside a personal fitness app.",
+            "Reply with JSON only, no other text, in exactly this shape:",
+            """{"meals":[{"meal":"Breakfast","items":[{"name":"Rolled oats, raw","grams":80,"kcal_100g":379,""" +
+                """"protein_100g":13.2,"fat_100g":6.5,"carbs_100g":67.7}]}],"note":"one short tip"}""",
+            "Plan only these meals: ${meals.joinToString(", ") { it.label }}.",
+            "Hit these totals for those meals as closely as you can: ${target.calories} kcal, " +
+                "protein ${target.proteinG} g, fat ${target.fatG} g, carbs ${target.carbsG} g. Protein matters most.",
+            "Use everyday foods sold in Australian supermarkets. Keep each meal simple: 2 to 5 foods.",
+            "Give every amount in grams (one egg is about 50 g, one slice of bread about 35 g).",
+            "Say in the name whether a food is raw or cooked, and give realistic nutrition values per 100 g for it as named.",
+            "Food preferences: ${preferences.trim().ifBlank { "none given" }}.",
+            "Today's training: ${todayTraining ?: "not planned"}.",
+        ).joinToString("\n")
+
+    /** Reads the AI's reply. Returns null if nothing usable came back. */
+    fun parsePlan(reply: String): MealPlan? {
+        val start = reply.indexOf('{')
+        val end = reply.lastIndexOf('}')
+        if (start < 0 || end <= start) return null
+        val root = runCatching { json.parseToJsonElement(reply.substring(start, end + 1)) }.getOrNull() as? JsonObject
+            ?: return null
+        val meals = root["meals"] as? JsonArray ?: return null
+        val items = meals.flatMap { m ->
+            val obj = m as? JsonObject ?: return@flatMap emptyList()
+            val meal = mealFrom(obj.str("meal")) ?: return@flatMap emptyList()
+            (obj["items"] as? JsonArray).orEmpty().mapNotNull { i -> item(meal, i as? JsonObject) }
+        }
+        if (items.isEmpty()) return null
+        return MealPlan(items, root.str("note")?.takeIf { it.isNotBlank() })
+    }
+
+    private fun item(meal: Meal, o: JsonObject?): PlannedFood? {
+        if (o == null) return null
+        val name = o.str("name")?.trim()?.takeIf { it.isNotEmpty() } ?: return null
+        val grams = o.num("grams")?.takeIf { it > 0 && it < 2000 } ?: return null
+        val p = o.num("protein_100g") ?: 0.0
+        val f = o.num("fat_100g") ?: 0.0
+        val c = o.num("carbs_100g") ?: 0.0
+        val kcal = o.num("kcal_100g")?.takeIf { it >= 0 } ?: FoodMath.kcalFromMacros(p, f, c)
+        if (kcal <= 0 && p + f + c <= 0) return null
+        return PlannedFood(meal, FoodItem(name.take(80), SOURCE, kcal, p, f, c), roundGrams(grams))
+    }
+
+    fun mealFrom(text: String?): Meal? {
+        val t = text?.trim()?.lowercase() ?: return null
+        return when {
+            t.startsWith("breakfast") -> Meal.BREAKFAST
+            t.startsWith("lunch") -> Meal.LUNCH
+            t.startsWith("dinner") || t.startsWith("tea") -> Meal.DINNER
+            t.startsWith("snack") -> Meal.SNACKS
+            else -> null
+        }
+    }
+
+    fun totals(plan: MealPlan) = FoodMath.total(plan.items.map { FoodEntry("", it.meal, it.food, it.grams) })
+
+    /** Rounds to the nearest 5 g, at least 5 g. */
+    fun roundGrams(g: Double): Double = max(5.0, (g / 5.0).roundToInt() * 5.0)
+
+    /**
+     * If the plan's calories are more than [TOLERANCE] off [targetKcal], scales every amount
+     * by the same factor (kept between 0.5 and 1.5). Returns the plan and the factor used (1.0 if unchanged).
+     */
+    fun fitToCalories(plan: MealPlan, targetKcal: Int): Pair<MealPlan, Double> {
+        val kcal = totals(plan).kcal
+        if (targetKcal <= 0 || kcal <= 0) return plan to 1.0
+        if (abs(kcal - targetKcal) / targetKcal <= TOLERANCE) return plan to 1.0
+        val factor = (targetKcal / kcal).coerceIn(0.5, 1.5)
+        return plan.copy(items = plan.items.map { it.copy(grams = roundGrams(it.grams * factor)) }) to factor
+    }
+
+    fun toEntries(plan: MealPlan, date: String): List<FoodEntry> =
+        plan.items.map { FoodEntry(date, it.meal, it.food, it.grams) }
+
+    private fun JsonObject.str(key: String): String? = (this[key] as? JsonPrimitive)?.content
+    private fun JsonObject.num(key: String): Double? = (this[key] as? JsonPrimitive)?.content?.toDoubleOrNull()
+}

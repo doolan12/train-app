@@ -66,6 +66,7 @@ import kotlin.math.roundToInt
 private sealed interface FoodView {
     data object Diary : FoodView
     data object Targets : FoodView
+    data object Plan : FoodView
     data class Add(val meal: Meal) : FoodView
 }
 
@@ -93,6 +94,18 @@ fun FoodScreen(profileStore: ProfileStore, trainingStore: TrainingStore) {
             targetsVersion++
             view = FoodView.Diary
         })
+        FoodView.Plan -> MealPlanScreen(
+            day = LocalDate.parse(day),
+            dayEntries = entries.filter { it.date == day },
+            targets = targets,
+            foodStore = foodStore,
+            trainingStore = trainingStore,
+            onBack = { view = FoodView.Diary },
+            onSave = { newEntries ->
+                save(entries + newEntries)
+                view = FoodView.Diary
+            },
+        )
         is FoodView.Add -> AddFoodScreen(
             meal = v.meal,
             foodStore = foodStore,
@@ -110,6 +123,7 @@ fun FoodScreen(profileStore: ProfileStore, trainingStore: TrainingStore) {
             onDayChange = { day = it.toString() },
             onEditTargets = { view = FoodView.Targets },
             onAdd = { meal -> view = FoodView.Add(meal) },
+            onPlan = { view = FoodView.Plan },
             onUpdate = { index, grams ->
                 save(entries.mapIndexed { i, e -> if (i == index) e.copy(grams = grams) else e })
             },
@@ -126,6 +140,7 @@ private fun DiaryScreen(
     onDayChange: (LocalDate) -> Unit,
     onEditTargets: () -> Unit,
     onAdd: (Meal) -> Unit,
+    onPlan: () -> Unit,
     onUpdate: (Int, Double) -> Unit,
     onDelete: (Int) -> Unit,
 ) {
@@ -163,6 +178,9 @@ private fun DiaryScreen(
                 }
             }
             item { TotalsCard(eaten, targets) }
+            item {
+                OutlinedButton(onClick = onPlan, modifier = Modifier.fillMaxWidth()) { Text("Plan my meals with AI") }
+            }
             Meal.entries.forEach { meal ->
                 val mealEntries = dayEntries.filter { it.value.meal == meal }
                 item(key = "header-${meal.name}") {
