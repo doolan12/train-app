@@ -278,6 +278,9 @@ private fun WeekSetup(
         ) { Text("Create my week") }
         if (canCancel) {
             OutlinedButton(onClick = onCancel, modifier = Modifier.fillMaxWidth()) { Text("Cancel") }
+        } else {
+            Text("New phone? Restore your backup instead:", style = MaterialTheme.typography.bodySmall)
+            BackupCard()
         }
     }
 }
@@ -388,6 +391,7 @@ private fun WeekHome(
             OutlinedButton(onClick = onReplan, modifier = Modifier.fillMaxWidth()) { Text("Re-plan my week") }
         }
         item { ReminderCard() }
+        item { BackupCard() }
     }
 }
 
