@@ -77,7 +77,7 @@ fun BackupCard() {
                 style = MaterialTheme.typography.bodySmall,
             )
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                Button(onClick = { saveLauncher.launch("train-backup-${LocalDate.now()}.json") }) { Text("Save backup") }
+                Button(onClick = { saveLauncher.launch("forge-backup-${LocalDate.now()}.json") }) { Text("Save backup") }
                 OutlinedButton(onClick = {
                     openLauncher.launch(arrayOf("application/json", "text/plain", "application/octet-stream"))
                 }) { Text("Restore") }

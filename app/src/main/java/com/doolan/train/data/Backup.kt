@@ -111,8 +111,8 @@ object Backup {
     /** Returns a plain-English problem, or null if the backup is good to restore. */
     fun check(text: String): String? {
         val backup = runCatching { parse(text) }.getOrNull()
-            ?: return "That file isn't a Train backup."
-        if (backup.app != APP_ID) return "That file isn't a Train backup."
+            ?: return "That file isn't a Forge backup."
+        if (backup.app != APP_ID) return "That file isn't a Forge backup."
         if (backup.version > VERSION) return "That backup is from a newer version of the app. Update the app first."
         backup.files.forEach { (name, content) ->
             val serializer = FILES[name] ?: return@forEach

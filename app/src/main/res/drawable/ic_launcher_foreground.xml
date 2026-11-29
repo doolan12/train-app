@@ -1,0 +1,16 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Forge icon: a white dumbbell, inside the 66dp safe zone of a 108dp adaptive icon. -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="108dp"
+    android:height="108dp"
+    android:viewportWidth="108"
+    android:viewportHeight="108">
+    <!-- bar -->
+    <path android:fillColor="#FFFFFF" android:pathData="M40,51h28a1,1 0,0 1,1 1v4a1,1 0,0 1,-1 1h-28a1,1 0,0 1,-1 -1v-4a1,1 0,0 1,1 -1z" />
+    <!-- inner plates -->
+    <path android:fillColor="#FFFFFF" android:pathData="M33,35h4a2,2 0,0 1,2 2v34a2,2 0,0 1,-2 2h-4a2,2 0,0 1,-2 -2v-34a2,2 0,0 1,2 -2z" />
+    <path android:fillColor="#FFFFFF" android:pathData="M71,35h4a2,2 0,0 1,2 2v34a2,2 0,0 1,-2 2h-4a2,2 0,0 1,-2 -2v-34a2,2 0,0 1,2 -2z" />
+    <!-- outer plates -->
+    <path android:fillColor="#FFFFFF" android:pathData="M26,42h2a2,2 0,0 1,2 2v20a2,2 0,0 1,-2 2h-2a2,2 0,0 1,-2 -2v-20a2,2 0,0 1,2 -2z" />
+    <path android:fillColor="#FFFFFF" android:pathData="M80,42h2a2,2 0,0 1,2 2v20a2,2 0,0 1,-2 2h-2a2,2 0,0 1,-2 -2v-20a2,2 0,0 1,2 -2z" />
+</vector>

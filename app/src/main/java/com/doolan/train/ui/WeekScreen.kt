@@ -457,7 +457,7 @@ private fun ReminderCard() {
             if (blocked) {
                 WarningText(
                     "Notifications are blocked for this app. To allow them, open your phone's Settings, " +
-                        "then Apps, Train, Notifications.",
+                        "then Apps, Forge, Notifications.",
                 )
             }
         }

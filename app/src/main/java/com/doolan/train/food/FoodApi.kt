@@ -20,7 +20,7 @@ import java.net.URLEncoder
  */
 object FoodApi {
     const val DEMO_KEY = "DEMO_KEY"
-    private const val USER_AGENT = "TrainApp/0.5 (personal Android app)"
+    private const val USER_AGENT = "ForgeApp/0.8 (personal Android app)"
     private const val KJ_PER_KCAL = 4.184
     private val json = Json { ignoreUnknownKeys = true }
 

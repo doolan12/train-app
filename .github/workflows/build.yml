@@ -41,18 +41,18 @@ jobs:
           git push -f "https://x-access-token:${{ github.token }}@github.com/${{ github.repository }}" ci-log
 
       - name: Rename APK
-        run: cp app/build/outputs/apk/debug/app-debug.apk train-${{ github.run_number }}.apk
+        run: cp app/build/outputs/apk/debug/app-debug.apk forge-${{ github.run_number }}.apk
 
       - name: Upload APK as build artifact
         uses: actions/upload-artifact@v4
         with:
-          name: train-apk
-          path: train-${{ github.run_number }}.apk
+          name: forge-apk
+          path: forge-${{ github.run_number }}.apk
 
       - name: Publish APK as a Release (easy phone download)
         uses: softprops/action-gh-release@v2
         with:
           tag_name: build-${{ github.run_number }}
-          name: Train build ${{ github.run_number }}
-          files: train-${{ github.run_number }}.apk
+          name: Forge build ${{ github.run_number }}
+          files: forge-${{ github.run_number }}.apk
           make_latest: true
