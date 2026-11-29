@@ -107,6 +107,8 @@ fun MealPlanScreen(
     var factor by remember { mutableStateOf(1.0) }
     var attempt by remember { mutableIntStateOf(0) }
     var usedModel by remember { mutableStateOf<String?>(null) }
+    var status by remember { mutableStateOf<String?>(null) }
+    var requestId by remember { mutableIntStateOf(0) }
 
     val meals = if (restOnly) emptyMeals else Meal.entries
     val target: MacroTargets? = targets?.let { t ->
@@ -134,6 +136,7 @@ fun MealPlanScreen(
                 loading = true
                 error = null
                 attempt++
+                val myRequest = ++requestId
                 scope.launch {
                     runCatching {
                         CoachApi.chatDetailed(
@@ -142,8 +145,9 @@ fun MealPlanScreen(
                             coach.model,
                             MealPlanner.systemPrompt(t, meals, prefs, training),
                             listOf(ChatMessage("user", "Plan my meals. Make it different from any earlier plan (try $attempt).")),
+                            onAttempt = { m -> if (myRequest == requestId) status = "Asking $m…" },
                         )
-                    }.onSuccess { result ->
+                    }.also { if (myRequest != requestId) return@launch }.onSuccess { result ->
                         usedModel = result.model.takeIf { it != coach.model }
                         val parsed = MealPlanner.parsePlan(result.text)
                         if (parsed == null) {
@@ -157,6 +161,7 @@ fun MealPlanScreen(
                         error = it.message ?: "Something went wrong. Try again."
                     }
                     loading = false
+                    status = null
                 }
             }
         }
@@ -208,7 +213,17 @@ fun MealPlanScreen(
             Button(onClick = { makePlan() }, enabled = !loading, modifier = Modifier.fillMaxWidth()) {
                 Text(if (plan == null) "Make a plan" else "Make a different plan")
             }
-            if (loading) Text("Planning your meals… this can take up to a minute.", style = MaterialTheme.typography.bodySmall)
+            if (loading) {
+                Text(
+                    (status ?: "Planning your meals…") + " This can take up to a minute.",
+                    style = MaterialTheme.typography.bodySmall,
+                )
+                OutlinedButton(onClick = {
+                    requestId++ // the answer, if it still comes, is ignored
+                    loading = false
+                    status = null
+                }) { Text("Cancel") }
+            }
             error?.let { WarningText(it) }
             usedModel?.let {
                 Text("Your usual model was busy, so $it answered.", style = MaterialTheme.typography.bodySmall)

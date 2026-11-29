@@ -33,6 +33,7 @@ import androidx.compose.material3.TopAppBar
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
@@ -124,6 +125,8 @@ private fun CoachChat(
     var sending by remember { mutableStateOf(false) }
     var error by remember { mutableStateOf<String?>(null) }
     var confirmClear by remember { mutableStateOf(false) }
+    var status by remember { mutableStateOf<String?>(null) }
+    var requestId by remember { mutableIntStateOf(0) }
     val listState = rememberLazyListState()
 
     LaunchedEffect(messages.size, sending, error) {
@@ -134,11 +137,19 @@ private fun CoachChat(
     fun ask(history: List<ChatMessage>) {
         sending = true
         error = null
+        val myRequest = ++requestId
         scope.launch {
             val data = withContext(Dispatchers.IO) { gather(context, profileStore, trainingStore) }
             runCatching {
-                CoachApi.chat(store.baseUrl, store.apiKey, store.model, CoachContext.systemPrompt(data), history)
-            }.onSuccess { reply ->
+                CoachApi.chat(
+                    store.baseUrl,
+                    store.apiKey,
+                    store.model,
+                    CoachContext.systemPrompt(data),
+                    history,
+                    onAttempt = { m -> if (myRequest == requestId) status = "Asking $m…" },
+                )
+            }.also { if (myRequest != requestId) return@launch }.onSuccess { reply ->
                 val all = history + ChatMessage("assistant", CoachApi.plainText(reply), LocalDateTime.now().format(STAMP))
                 messages = all
                 store.saveChat(all)
@@ -146,6 +157,7 @@ private fun CoachChat(
                 error = it.message ?: "Something went wrong. Try again."
             }
             sending = false
+            status = null
         }
     }
 
@@ -202,7 +214,21 @@ private fun CoachChat(
                 }
                 items(messages) { m -> Bubble(m) }
                 if (sending) {
-                    item { Text("Coach is thinking…", style = MaterialTheme.typography.bodySmall) }
+                    item {
+                        Row(verticalAlignment = Alignment.CenterVertically) {
+                            Text(
+                                status ?: "Coach is thinking…",
+                                style = MaterialTheme.typography.bodySmall,
+                                modifier = Modifier.weight(1f),
+                            )
+                            TextButton(onClick = {
+                                requestId++
+                                sending = false
+                                status = null
+                                error = "Cancelled."
+                            }) { Text("Cancel") }
+                        }
+                    }
                 }
                 error?.let { e ->
                     item {
@@ -280,6 +306,7 @@ private fun CoachSettings(store: CoachStore, onBack: () -> Unit, onSaved: () -> 
     var base by remember { mutableStateOf(store.customBaseUrl) }
     var checking by remember { mutableStateOf(false) }
     var status by remember { mutableStateOf<String?>(null) }
+    var choices by remember { mutableStateOf<List<String>>(emptyList()) }
     val effectiveBase = if (provider == Provider.CUSTOM) base.trim() else provider.baseUrl
 
     Scaffold(
@@ -338,6 +365,7 @@ private fun CoachSettings(store: CoachStore, onBack: () -> Unit, onSaved: () -> 
                             .onSuccess { ids ->
                                 val pick = if (provider == Provider.GEMINI) CoachApi.chooseGeminiModel(ids) else null
                                 if (pick != null) model = pick
+                                choices = if (pick != null) listOf(pick) + CoachApi.geminiFallbacks(ids, pick) else emptyList()
                                 status = "Key works." + (pick?.let { " Using $it." } ?: "")
                             }
                             .onFailure { status = it.message ?: "Check failed." }
@@ -354,6 +382,13 @@ private fun CoachSettings(store: CoachStore, onBack: () -> Unit, onSaved: () -> 
                 modifier = Modifier.fillMaxWidth(),
             )
             status?.let { Text(it, fontWeight = FontWeight.SemiBold) }
+            if (choices.isNotEmpty()) {
+                Text(
+                    "Your usual model (if it's often busy, pick an older one; the others are used as backups):",
+                    style = MaterialTheme.typography.bodySmall,
+                )
+                ChipRow(choices, choices.indexOf(model).coerceAtLeast(0)) { model = choices[it] }
+            }
 
             WarningText(
                 "Each question sends a summary of your training, runs and food to ${provider.label}. " +

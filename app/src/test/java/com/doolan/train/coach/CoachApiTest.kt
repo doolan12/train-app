@@ -142,4 +142,22 @@ class CoachApiTest {
             assertTrue(e.message!!.contains("tried 2 models"))
         }
     }
+
+    @Test
+    fun hungModelIsSkippedNotRetried() = runBlocking {
+        val calls = mutableListOf<String>()
+        val seen = mutableListOf<String>()
+        val (_, used) = CoachApi.withFallback(
+            primary = "slow",
+            fallbacks = { listOf("quick") },
+            wait = { fail("should not wait after a timeout") },
+            onAttempt = { seen += it },
+        ) { m ->
+            calls += m
+            if (m == "slow") throw CoachException("timed out", CoachApi.TIMED_OUT) else "ok"
+        }
+        assertEquals("quick", used)
+        assertEquals(listOf("slow", "quick"), calls)
+        assertEquals(listOf("slow", "quick"), seen)
+    }
 }

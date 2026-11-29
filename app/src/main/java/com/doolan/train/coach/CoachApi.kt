@@ -53,12 +53,24 @@ object CoachApi {
     data class ChatResult(val text: String, val model: String)
 
     /** Errors worth retrying or trying another model for: busy, rate-limited or server trouble. */
-    val BUSY = setOf(429, 500, 502, 503, 504)
+    val BUSY = setOf(429, 500, 502, 503, 504, 408)
+
+    /** Code used when the AI didn't answer in time. */
+    const val TIMED_OUT = 408
+
+    /** How long one chat request may take before moving on. */
+    const val CHAT_TIMEOUT_MS = 45_000
 
     private fun isGemini(base: String) = base.contains("generativelanguage.googleapis.com")
 
-    suspend fun chat(base: String, apiKey: String, model: String, system: String, history: List<ChatMessage>): String =
-        chatDetailed(base, apiKey, model, system, history).text
+    suspend fun chat(
+        base: String,
+        apiKey: String,
+        model: String,
+        system: String,
+        history: List<ChatMessage>,
+        onAttempt: (String) -> Unit = {},
+    ): String = chatDetailed(base, apiKey, model, system, history, onAttempt).text
 
     /**
      * Sends the chat. If the model is busy it retries, then (for Gemini) tries the key's next-best models.
@@ -70,11 +82,13 @@ object CoachApi {
         model: String,
         system: String,
         history: List<ChatMessage>,
+        onAttempt: (String) -> Unit = {},
     ): ChatResult {
         val (text, used) = withFallback(
             primary = model,
             fallbacks = { if (isGemini(base)) geminiFallbacksFor(base, apiKey, model) else emptyList() },
             wait = { delay(it) },
+            onAttempt = onAttempt,
         ) { m -> sendChat(base, apiKey, m, system, history.takeLast(HISTORY), lowThinking = isGemini(base)) }
         val reply = parseReply(text) ?: throw CoachException("The AI sent back an empty answer. Try again.")
         return ChatResult(reply, used)
@@ -91,9 +105,13 @@ object CoachApi {
     ): String {
         val url = endpoint(base, "chat/completions")
         return try {
-            send(url, apiKey, requestBody(model, system, messages, if (lowThinking) "low" else null))
+            send(url, apiKey, requestBody(model, system, messages, if (lowThinking) "low" else null), CHAT_TIMEOUT_MS)
         } catch (e: CoachException) {
-            if (lowThinking && e.code == 400) send(url, apiKey, requestBody(model, system, messages, null)) else throw e
+            if (lowThinking && e.code == 400) {
+                send(url, apiKey, requestBody(model, system, messages, null), CHAT_TIMEOUT_MS)
+            } else {
+                throw e
+            }
         }
     }
 
@@ -106,6 +124,7 @@ object CoachApi {
         fallbacks: suspend () -> List<String>,
         retries: Int = 2,
         wait: suspend (Long) -> Unit,
+        onAttempt: (String) -> Unit = {},
         call: suspend (String) -> T,
     ): Pair<T, String> {
         val models = mutableListOf(primary)
@@ -115,12 +134,15 @@ object CoachApi {
         while (i < models.size) {
             val m = models[i]
             for (attempt in 1..retries) {
+                onAttempt(m)
                 try {
                     return call(m) to m
                 } catch (e: CoachException) {
                     if (e.code !in BUSY) throw e
                     last = e
-                    if (attempt < retries) wait(2000L * attempt)
+                    // A model that hung (timed out) is skipped; one that said "busy" gets another go.
+                    if (e.code == TIMED_OUT || attempt == retries) break
+                    wait(2000L * attempt)
                 }
             }
             if (!fetched) {
@@ -130,7 +152,11 @@ object CoachApi {
             i++
         }
         throw if (models.size > 1) {
-            CoachException("The AI is busy right now (tried ${models.size} models). Try again in a few minutes.", last?.code ?: 503)
+            CoachException(
+                "Google's AI is busy right now (tried ${models.size} models). Try again in a few minutes, " +
+                    "or pick a different model in Coach settings.",
+                last?.code ?: 503,
+            )
         } else {
             last ?: CoachException("The AI is busy right now. Try again in a few minutes.", 503)
         }
@@ -147,13 +173,13 @@ object CoachApi {
     }
 
     suspend fun listModels(base: String, apiKey: String): List<String> =
-        parseModels(send(endpoint(base, "models"), apiKey, null))
+        parseModels(send(endpoint(base, "models"), apiKey, null, 30_000))
 
-    private suspend fun send(url: String, apiKey: String, body: String?): String = withContext(Dispatchers.IO) {
+    private suspend fun send(url: String, apiKey: String, body: String?, readTimeoutMs: Int): String = withContext(Dispatchers.IO) {
         val conn = URL(url).openConnection() as HttpURLConnection
         try {
             conn.connectTimeout = 15_000
-            conn.readTimeout = 150_000
+            conn.readTimeout = readTimeoutMs
             conn.setRequestProperty("Authorization", "Bearer $apiKey")
             conn.setRequestProperty("Content-Type", "application/json")
             if (body != null) {
@@ -169,7 +195,7 @@ object CoachApi {
         } catch (e: CoachException) {
             throw e
         } catch (e: java.net.SocketTimeoutException) {
-            throw CoachException("The AI took too long to answer. Try again; it's usually quicker the second time.")
+            throw CoachException("The AI took too long to answer. Try again in a few minutes.", TIMED_OUT)
         } catch (e: java.net.UnknownHostException) {
             throw CoachException("No internet connection. Check your Wi-Fi or mobile data.")
         } catch (e: Exception) {
