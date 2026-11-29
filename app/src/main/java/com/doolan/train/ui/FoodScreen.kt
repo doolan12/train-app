@@ -3,6 +3,10 @@
 package com.doolan.train.ui
 
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.size
+import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
@@ -226,21 +230,44 @@ private fun DiaryScreen(
 @Composable
 private fun TotalsCard(eaten: Totals, targets: MacroTargets?) {
     Card(Modifier.fillMaxWidth()) {
-        Column(Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
             if (targets == null) {
                 Text("${n(eaten.kcal)} kcal eaten", style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold)
                 Text("Tap Edit targets to set your calories and macros.", style = MaterialTheme.typography.bodySmall)
             } else {
                 val left = targets.calories - eaten.kcal
-                Text(
-                    if (left >= 0) "${n(left)} kcal left" else "${n(-left)} kcal over",
-                    style = MaterialTheme.typography.titleLarge,
-                    fontWeight = FontWeight.Bold,
-                )
-                ProgressLine("Calories", eaten.kcal, targets.calories.toDouble(), "kcal")
-                ProgressLine("Protein", eaten.protein, targets.proteinG.toDouble(), "g")
-                ProgressLine("Fat", eaten.fat, targets.fatG.toDouble(), "g")
-                ProgressLine("Carbs", eaten.carbs, targets.carbsG.toDouble(), "g")
+                val over = left < 0
+                val fraction = if (targets.calories > 0) (eaten.kcal / targets.calories).toFloat().coerceIn(0f, 1f) else 0f
+                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(16.dp)) {
+                    Box(Modifier.size(104.dp), contentAlignment = Alignment.Center) {
+                        CircularProgressIndicator(
+                            progress = { fraction },
+                            modifier = Modifier.size(104.dp),
+                            strokeWidth = 10.dp,
+                            color = if (over) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.primary,
+                            trackColor = MaterialTheme.colorScheme.surfaceVariant,
+                            strokeCap = StrokeCap.Round,
+                        )
+                        Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                            Text(
+                                n(if (over) -left else left),
+                                style = MaterialTheme.typography.titleLarge,
+                                color = if (over) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.onSurface,
+                            )
+                            Text(
+                                if (over) "kcal over" else "kcal left",
+                                style = MaterialTheme.typography.labelSmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            )
+                        }
+                    }
+                    Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                        Text("${n(eaten.kcal)} of ${targets.calories} kcal", style = MaterialTheme.typography.titleMedium)
+                        ProgressLine("Protein", eaten.protein, targets.proteinG.toDouble(), "g")
+                        ProgressLine("Fat", eaten.fat, targets.fatG.toDouble(), "g")
+                        ProgressLine("Carbs", eaten.carbs, targets.carbsG.toDouble(), "g")
+                    }
+                }
             }
         }
     }

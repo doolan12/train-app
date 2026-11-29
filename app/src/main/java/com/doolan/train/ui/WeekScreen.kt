@@ -13,6 +13,10 @@ import com.doolan.train.reminders.ReminderStore
 import com.doolan.train.reminders.WeeklyReminder
 import com.doolan.train.training.ReminderTime
 import androidx.compose.foundation.horizontalScroll
+import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.IntrinsicSize
+import androidx.compose.foundation.layout.fillMaxHeight
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -386,17 +390,31 @@ private fun WeekHome(
                     .fillMaxWidth()
                     .then(if (tab != null) Modifier.clickable { onOpenTab(tab) } else Modifier),
             ) {
-                Row(Modifier.padding(12.dp), verticalAlignment = Alignment.CenterVertically) {
-                    Column(Modifier.weight(1f)) {
-                        Text(
-                            WeekPlanner.DAY_NAMES[day.dayOfWeek - 1] + if (isToday) " · Today" else "",
-                            fontWeight = FontWeight.Bold,
-                        )
-                        Text(view.title)
-                        view.detail?.let { Text(it, style = MaterialTheme.typography.bodySmall) }
-                    }
-                    if (view.done) {
-                        Text("✓ Done", color = MaterialTheme.colorScheme.primary, fontWeight = FontWeight.Bold)
+                val stripe = when (tab) {
+                    TAB_LIFT -> MaterialTheme.colorScheme.primary
+                    TAB_RUN -> MaterialTheme.colorScheme.tertiary
+                    else -> MaterialTheme.colorScheme.outlineVariant
+                }
+                Row(Modifier.height(IntrinsicSize.Min)) {
+                    Box(Modifier.width(6.dp).fillMaxHeight().background(stripe))
+                    Row(
+                        Modifier.weight(1f).padding(horizontal = 14.dp, vertical = 12.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        Column(Modifier.weight(1f)) {
+                            Text(
+                                WeekPlanner.DAY_NAMES[day.dayOfWeek - 1] + if (isToday) " · Today" else "",
+                                style = MaterialTheme.typography.labelLarge,
+                                color = stripe.takeIf { tab != null } ?: MaterialTheme.colorScheme.onSurfaceVariant,
+                            )
+                            Text(view.title, style = MaterialTheme.typography.titleMedium)
+                            view.detail?.let {
+                                Text(it, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                            }
+                        }
+                        if (view.done) {
+                            Text("✓ Done", color = MaterialTheme.colorScheme.primary, fontWeight = FontWeight.Bold)
+                        }
                     }
                 }
             }
