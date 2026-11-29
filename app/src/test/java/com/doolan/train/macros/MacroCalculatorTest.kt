@@ -42,6 +42,8 @@ class MacroCalculatorTest {
     @Test
     fun loseAndGainAdjustCalories() {
         assertEquals(2195, MacroCalculator.calculate(man.copy(goal = Goal.LOSE)).targets.calories)
+        // 2743.5 * 0.9 = 2469.15
+        assertEquals(2469, MacroCalculator.calculate(man.copy(goal = Goal.LOSE_SLOW)).targets.calories)
         assertEquals(3018, MacroCalculator.calculate(man.copy(goal = Goal.GAIN)).targets.calories)
     }
 

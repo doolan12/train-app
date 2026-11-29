@@ -1,0 +1,89 @@
+package com.doolan.train.training
+
+import kotlinx.serialization.Serializable
+
+/** One exercise from the bundled Free Exercise DB (public domain). */
+@Serializable
+data class Exercise(
+    val id: String,
+    val name: String,
+    val category: String = "",
+    val equipment: String? = null,
+    val mechanic: String? = null,
+    val level: String = "",
+    val primaryMuscles: List<String> = emptyList(),
+    val secondaryMuscles: List<String> = emptyList(),
+    val instructions: List<String> = emptyList(),
+)
+
+enum class LiftGoal(val label: String) {
+    STRENGTH("Strength"),
+    HYPERTROPHY("Muscle building"),
+}
+
+enum class SlotRole { MAIN, SECONDARY, ACCESSORY }
+
+/** One exercise in a programme day, with its sets, rep range and weight step. */
+@Serializable
+data class Slot(
+    val exerciseId: String,
+    val role: SlotRole,
+    val lowerBody: Boolean = false,
+    val sets: Int,
+    val repMin: Int,
+    val repMax: Int,
+    val incrementKg: Double,
+)
+
+@Serializable
+data class WorkoutDay(val name: String, val slots: List<Slot>)
+
+@Serializable
+data class Program(
+    val goal: LiftGoal,
+    val daysPerWeek: Int,
+    /** ISO date, e.g. 2026-11-29 */
+    val startDate: String,
+    val weeks: Int = 8,
+    val days: List<WorkoutDay>,
+)
+
+@Serializable
+data class SetLog(val weightKg: Double, val reps: Int)
+
+@Serializable
+data class ExerciseLog(
+    val exerciseId: String,
+    val targetSets: Int,
+    val repMin: Int,
+    val repMax: Int,
+    val sets: List<SetLog>,
+)
+
+@Serializable
+data class Session(
+    /** ISO date, e.g. 2026-11-29 */
+    val date: String,
+    val dayIndex: Int,
+    val dayName: String,
+    val week: Int,
+    val exercises: List<ExerciseLog>,
+)
+
+/** A workout in progress. Fields are kept as typed text so nothing is lost mid-edit. */
+@Serializable
+data class DraftSet(val weight: String = "", val reps: String = "", val done: Boolean = false)
+
+@Serializable
+data class DraftExercise(val exerciseId: String, val sets: List<DraftSet>)
+
+@Serializable
+data class Draft(
+    val dayIndex: Int,
+    val date: String,
+    val exercises: List<DraftExercise>,
+)
+
+/** 60.0 -> "60", 62.5 -> "62.5" */
+fun formatKg(kg: Double): String =
+    if (kg % 1.0 == 0.0) kg.toLong().toString() else kg.toString()

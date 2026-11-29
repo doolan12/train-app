@@ -24,7 +24,21 @@ jobs:
           gradle-version: '8.11.1'
 
       - name: Run tests and build APK
-        run: gradle testDebugUnitTest assembleDebug --no-daemon
+        run: |
+          set -o pipefail
+          gradle testDebugUnitTest assembleDebug --no-daemon --console=plain 2>&1 | tee build.log
+
+      - name: Save failure log to the ci-log branch
+        if: failure()
+        run: |
+          mkdir -p /tmp/ci-log
+          cp build.log /tmp/ci-log/ || true
+          find app/build/test-results -name '*.xml' -exec cp {} /tmp/ci-log/ \; || true
+          cd /tmp/ci-log
+          git init -q -b ci-log
+          git -c user.name=ci -c user.email=ci@users.noreply.github.com add -A
+          git -c user.name=ci -c user.email=ci@users.noreply.github.com commit -q -m "Build ${{ github.run_number }} failed"
+          git push -f "https://x-access-token:${{ github.token }}@github.com/${{ github.repository }}" ci-log
 
       - name: Rename APK
         run: cp app/build/outputs/apk/debug/app-debug.apk train-${{ github.run_number }}.apk

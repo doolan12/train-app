@@ -15,6 +15,7 @@ enum class ActivityLevel(val label: String, val multiplier: Double) {
 
 enum class Goal(val label: String, val factor: Double) {
     LOSE("Lose fat (−20%)", 0.80),
+    LOSE_SLOW("Lose fat slowly (−10%)", 0.90),
     MAINTAIN("Maintain", 1.00),
     GAIN("Build muscle (+10%)", 1.10),
 }

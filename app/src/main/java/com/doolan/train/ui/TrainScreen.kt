@@ -1,0 +1,545 @@
+@file:OptIn(ExperimentalMaterial3Api::class)
+
+package com.doolan.train.ui
+
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.imePadding
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.itemsIndexed
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.Button
+import androidx.compose.material3.Card
+import androidx.compose.material3.Checkbox
+import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.HorizontalDivider
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedButton
+import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.Scaffold
+import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
+import androidx.compose.material3.TopAppBar
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.input.KeyboardType
+import androidx.compose.ui.unit.dp
+import com.doolan.train.data.ProfileStore
+import com.doolan.train.data.TrainingStore
+import com.doolan.train.training.Draft
+import com.doolan.train.training.DraftExercise
+import com.doolan.train.training.DraftSet
+import com.doolan.train.training.ExerciseLog
+import com.doolan.train.training.ExerciseRepo
+import com.doolan.train.training.LiftGoal
+import com.doolan.train.training.Program
+import com.doolan.train.training.ProgramGenerator
+import com.doolan.train.training.Progression
+import com.doolan.train.training.Session
+import com.doolan.train.training.Slot
+import com.doolan.train.training.formatKg
+import java.time.LocalDate
+
+@Composable
+fun TrainScreen(store: TrainingStore, profileStore: ProfileStore, repo: ExerciseRepo?) {
+    var program by remember { mutableStateOf(store.loadProgram()) }
+    var sessions by remember { mutableStateOf(store.loadSessions()) }
+    var draft by remember { mutableStateOf(store.loadDraft()) }
+    var changingProgram by remember { mutableStateOf(false) }
+    val today = LocalDate.now()
+
+    val p = program
+    val d = draft
+    val inWorkout = repo != null && p != null && d != null && !changingProgram && d.dayIndex < p.days.size
+    val title = if (inWorkout) p!!.days[d!!.dayIndex].name else "Training"
+
+    Scaffold(topBar = { TopAppBar(title = { Text(title) }) }) { padding ->
+        Box(
+            Modifier
+                .fillMaxSize()
+                .padding(padding),
+        ) {
+            when {
+                repo == null -> Text("Loading exercises…", Modifier.padding(16.dp))
+
+                p == null || changingProgram -> ProgramSetup(
+                    defaultDays = p?.daysPerWeek ?: profileStore.loadProfile()?.trainingDays ?: 3,
+                    defaultGoal = p?.goal ?: LiftGoal.HYPERTROPHY,
+                    canCancel = p != null,
+                    onCancel = { changingProgram = false },
+                    onCreate = { goal, days ->
+                        val np = ProgramGenerator.generate(goal, days, today)
+                        store.saveProgram(np)
+                        program = np
+                        store.saveDraft(null)
+                        draft = null
+                        changingProgram = false
+                    },
+                )
+
+                d != null && d.dayIndex < p.days.size -> WorkoutScreen(
+                    program = p,
+                    draft = d,
+                    sessions = sessions,
+                    repo = repo,
+                    onDraftChange = { nd ->
+                        draft = nd
+                        store.saveDraft(nd)
+                    },
+                    onProgramChange = { np ->
+                        program = np
+                        store.saveProgram(np)
+                    },
+                    onFinish = {
+                        val s = Progression.toSession(p, d)
+                        if (s.exercises.isNotEmpty()) {
+                            val all = sessions + s
+                            sessions = all
+                            store.saveSessions(all)
+                        }
+                        draft = null
+                        store.saveDraft(null)
+                    },
+                    onDiscard = {
+                        draft = null
+                        store.saveDraft(null)
+                    },
+                )
+
+                else -> ProgramHome(
+                    program = p,
+                    sessions = sessions,
+                    repo = repo,
+                    today = today,
+                    onStart = { dayIndex ->
+                        val nd = Progression.newDraft(p, dayIndex, sessions, today)
+                        draft = nd
+                        store.saveDraft(nd)
+                    },
+                    onChangeProgram = { changingProgram = true },
+                    onNewBlock = {
+                        // Same days and exercises (including swaps), fresh 8 weeks. Weights carry over.
+                        val np = p.copy(startDate = today.toString())
+                        program = np
+                        store.saveProgram(np)
+                    },
+                )
+            }
+        }
+    }
+}
+
+private fun splitName(days: Int): String = when (days) {
+    1, 2, 3 -> "Full body sessions"
+    4 -> "Upper body / lower body"
+    5 -> "Push, pull, legs, upper, lower"
+    else -> "Push, pull, legs, twice a week"
+}
+
+@Composable
+private fun ProgramSetup(
+    defaultDays: Int,
+    defaultGoal: LiftGoal,
+    canCancel: Boolean,
+    onCancel: () -> Unit,
+    onCreate: (LiftGoal, Int) -> Unit,
+) {
+    var goal by rememberSaveable { mutableStateOf(defaultGoal) }
+    var days by rememberSaveable { mutableIntStateOf(defaultDays.coerceIn(1, 7)) }
+
+    Column(
+        Modifier
+            .fillMaxSize()
+            .verticalScroll(rememberScrollState())
+            .padding(16.dp),
+        verticalArrangement = Arrangement.spacedBy(12.dp),
+    ) {
+        Text("Build an 8-week weightlifting programme", style = MaterialTheme.typography.titleLarge)
+
+        SectionTitle("Goal")
+        ChipRow(LiftGoal.entries.map { it.label }, goal.ordinal) { goal = LiftGoal.entries[it] }
+        Text(
+            when (goal) {
+                LiftGoal.STRENGTH -> "Heavier weights, fewer reps. Main lifts: 5 sets of 3–5 reps."
+                LiftGoal.HYPERTROPHY -> "Moderate weights, more reps. Main lifts: 4 sets of 6–10 reps."
+            },
+            style = MaterialTheme.typography.bodySmall,
+        )
+
+        SectionTitle("Training days per week")
+        ChipRow((1..7).map { it.toString() }, days - 1) { days = it + 1 }
+        Text(
+            splitName(days) + if (days == 7) ", plus one rest day." else ".",
+            style = MaterialTheme.typography.bodySmall,
+        )
+
+        Button(onClick = { onCreate(goal, days) }, modifier = Modifier.fillMaxWidth()) {
+            Text("Create programme")
+        }
+        if (canCancel) {
+            OutlinedButton(onClick = onCancel, modifier = Modifier.fillMaxWidth()) { Text("Cancel") }
+            Text(
+                "Your logged workouts are kept, and your weights carry over to the new programme.",
+                style = MaterialTheme.typography.bodySmall,
+            )
+        }
+    }
+}
+
+@Composable
+private fun ProgramHome(
+    program: Program,
+    sessions: List<Session>,
+    repo: ExerciseRepo,
+    today: LocalDate,
+    onStart: (Int) -> Unit,
+    onChangeProgram: () -> Unit,
+    onNewBlock: () -> Unit,
+) {
+    val week = Progression.weekNumber(program, today)
+    val finished = Progression.blockFinished(program, today)
+    val next = Progression.nextDayIndex(program, sessions)
+    var chosen by rememberSaveable(next, program.days.size) { mutableIntStateOf(next) }
+    val dayIndex = chosen.coerceIn(0, program.days.lastIndex)
+    val day = program.days[dayIndex]
+
+    LazyColumn(
+        contentPadding = PaddingValues(16.dp),
+        verticalArrangement = Arrangement.spacedBy(12.dp),
+    ) {
+        item {
+            Column {
+                Text("${program.goal.label} · ${program.days.size} days a week", style = MaterialTheme.typography.titleMedium)
+                Text(if (finished) "8-week block finished" else "Week $week of ${program.weeks}")
+            }
+        }
+        if (finished) {
+            item {
+                Card(Modifier.fillMaxWidth()) {
+                    Column(Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                        Text("You've finished this block. Start another 8 weeks with the same exercises. Your weights carry over.")
+                        Button(onClick = onNewBlock) { Text("Start new block") }
+                    }
+                }
+            }
+        }
+        item {
+            Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                SectionTitle("Choose workout")
+                ChipRow(program.days.map { it.name }, dayIndex) { chosen = it }
+                if (dayIndex == next) Text("Next in your rotation", style = MaterialTheme.typography.bodySmall)
+            }
+        }
+        items(day.slots) { slot -> SlotSummary(slot, sessions, repo) }
+        item {
+            Button(onClick = { onStart(dayIndex) }, modifier = Modifier.fillMaxWidth()) {
+                Text("Start ${day.name}")
+            }
+        }
+        item {
+            OutlinedButton(onClick = onChangeProgram, modifier = Modifier.fillMaxWidth()) {
+                Text("Change programme")
+            }
+        }
+    }
+}
+
+internal fun describeSets(log: ExerciseLog): String =
+    log.sets.joinToString(", ") { "${formatKg(it.weightKg)} kg × ${it.reps}" }
+
+@Composable
+private fun SlotSummary(slot: Slot, sessions: List<Session>, repo: ExerciseRepo) {
+    val last = Progression.lastLog(slot.exerciseId, sessions)
+    val suggested = Progression.suggestedWeight(slot, sessions)
+    Card(Modifier.fillMaxWidth()) {
+        Column(Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+            Text(repo.name(slot.exerciseId), fontWeight = FontWeight.Bold)
+            Text("${slot.sets} sets × ${slot.repMin}–${slot.repMax} reps", style = MaterialTheme.typography.bodySmall)
+            if (last != null) Text("Last time: ${describeSets(last)}", style = MaterialTheme.typography.bodySmall)
+            Text(
+                if (suggested != null) {
+                    "Today: ${formatKg(suggested)} kg"
+                } else {
+                    "First time: pick a weight you can lift for ${slot.repMin}–${slot.repMax} reps with good form."
+                },
+                style = MaterialTheme.typography.bodySmall,
+                fontWeight = FontWeight.SemiBold,
+            )
+        }
+    }
+}
+
+@Composable
+private fun WorkoutScreen(
+    program: Program,
+    draft: Draft,
+    sessions: List<Session>,
+    repo: ExerciseRepo,
+    onDraftChange: (Draft) -> Unit,
+    onProgramChange: (Program) -> Unit,
+    onFinish: () -> Unit,
+    onDiscard: () -> Unit,
+) {
+    val day = program.days[draft.dayIndex]
+    var swapIndex by remember { mutableStateOf<Int?>(null) }
+    var confirmFinish by remember { mutableStateOf(false) }
+    var confirmDiscard by remember { mutableStateOf(false) }
+
+    fun updateExercise(i: Int, change: (DraftExercise) -> DraftExercise) {
+        onDraftChange(draft.copy(exercises = draft.exercises.mapIndexed { j, e -> if (j == i) change(e) else e }))
+    }
+
+    LazyColumn(
+        modifier = Modifier.imePadding(),
+        contentPadding = PaddingValues(16.dp),
+        verticalArrangement = Arrangement.spacedBy(12.dp),
+    ) {
+        itemsIndexed(draft.exercises) { i, ex ->
+            ExerciseCard(
+                ex = ex,
+                slot = day.slots.getOrNull(i),
+                sessions = sessions,
+                repo = repo,
+                onSetChange = { si, s ->
+                    updateExercise(i) { e -> e.copy(sets = e.sets.mapIndexed { k, old -> if (k == si) s else old }) }
+                },
+                onAddSet = {
+                    updateExercise(i) { e -> e.copy(sets = e.sets + DraftSet(weight = e.sets.lastOrNull()?.weight ?: "")) }
+                },
+                onRemoveSet = {
+                    updateExercise(i) { e -> if (e.sets.size > 1) e.copy(sets = e.sets.dropLast(1)) else e }
+                },
+                onSwap = { swapIndex = i },
+            )
+        }
+        item {
+            Button(onClick = { confirmFinish = true }, modifier = Modifier.fillMaxWidth()) { Text("Finish workout") }
+        }
+        item {
+            OutlinedButton(onClick = { confirmDiscard = true }, modifier = Modifier.fillMaxWidth()) { Text("Discard workout") }
+        }
+    }
+
+    swapIndex?.let { i ->
+        SwapDialog(
+            currentId = draft.exercises[i].exerciseId,
+            repo = repo,
+            onDismiss = { swapIndex = null },
+            onPick = { newId ->
+                swapIndex = null
+                val slot = day.slots.getOrNull(i)
+                val newWeight = slot?.let { Progression.suggestedWeight(it.copy(exerciseId = newId), sessions) }
+                    ?.let(::formatKg) ?: ""
+                updateExercise(i) { e -> DraftExercise(newId, e.sets.map { DraftSet(weight = newWeight) }) }
+                onProgramChange(
+                    program.copy(
+                        days = program.days.mapIndexed { di, dd ->
+                            if (di != draft.dayIndex) {
+                                dd
+                            } else {
+                                dd.copy(slots = dd.slots.mapIndexed { si, s -> if (si == i) s.copy(exerciseId = newId) else s })
+                            }
+                        },
+                    ),
+                )
+            },
+        )
+    }
+
+    if (confirmFinish) {
+        val ticked = draft.exercises.sumOf { e ->
+            e.sets.count { it.done && it.weight.toDoubleOrNull() != null && (it.reps.toIntOrNull() ?: 0) > 0 }
+        }
+        AlertDialog(
+            onDismissRequest = { confirmFinish = false },
+            title = { Text("Finish workout?") },
+            text = {
+                Text(
+                    if (ticked == 0) {
+                        "No sets are ticked with a weight and reps, so nothing will be saved."
+                    } else {
+                        "$ticked ticked sets will be saved. Sets that aren't ticked are left out."
+                    },
+                )
+            },
+            confirmButton = {
+                TextButton(onClick = {
+                    confirmFinish = false
+                    onFinish()
+                }) { Text("Finish") }
+            },
+            dismissButton = { TextButton(onClick = { confirmFinish = false }) { Text("Keep going") } },
+        )
+    }
+
+    if (confirmDiscard) {
+        AlertDialog(
+            onDismissRequest = { confirmDiscard = false },
+            title = { Text("Discard this workout?") },
+            text = { Text("Nothing from this workout will be saved.") },
+            confirmButton = {
+                TextButton(onClick = {
+                    confirmDiscard = false
+                    onDiscard()
+                }) { Text("Discard") }
+            },
+            dismissButton = { TextButton(onClick = { confirmDiscard = false }) { Text("Keep going") } },
+        )
+    }
+}
+
+@Composable
+private fun ExerciseCard(
+    ex: DraftExercise,
+    slot: Slot?,
+    sessions: List<Session>,
+    repo: ExerciseRepo,
+    onSetChange: (Int, DraftSet) -> Unit,
+    onAddSet: () -> Unit,
+    onRemoveSet: () -> Unit,
+    onSwap: () -> Unit,
+) {
+    var showHow by rememberSaveable(ex.exerciseId) { mutableStateOf(false) }
+    val last = Progression.lastLog(ex.exerciseId, sessions)
+
+    Card(Modifier.fillMaxWidth()) {
+        Column(Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Text(
+                    repo.name(ex.exerciseId),
+                    style = MaterialTheme.typography.titleMedium,
+                    fontWeight = FontWeight.Bold,
+                    modifier = Modifier.weight(1f),
+                )
+                TextButton(onClick = onSwap) { Text("Swap") }
+            }
+            if (slot != null) {
+                Text(
+                    "Target: ${slot.sets} × ${slot.repMin}–${slot.repMax} reps. Hit ${slot.repMax} on every set " +
+                        "and the weight goes up ${formatKg(slot.incrementKg)} kg next time.",
+                    style = MaterialTheme.typography.bodySmall,
+                )
+            }
+            if (last != null) Text("Last time: ${describeSets(last)}", style = MaterialTheme.typography.bodySmall)
+
+            TextButton(onClick = { showHow = !showHow }) { Text(if (showHow) "Hide how-to" else "How to do it") }
+            if (showHow) {
+                val steps = repo.get(ex.exerciseId)?.instructions.orEmpty()
+                if (steps.isEmpty()) Text("No instructions for this one.", style = MaterialTheme.typography.bodySmall)
+                steps.forEachIndexed { n, line ->
+                    Text("${n + 1}. $line", style = MaterialTheme.typography.bodySmall)
+                }
+            }
+
+            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                Text("Set", Modifier.width(32.dp), style = MaterialTheme.typography.labelMedium)
+                Text("Weight (kg)", Modifier.weight(1f), style = MaterialTheme.typography.labelMedium)
+                Text("Reps", Modifier.weight(1f), style = MaterialTheme.typography.labelMedium)
+                Text("Done", style = MaterialTheme.typography.labelMedium)
+            }
+            ex.sets.forEachIndexed { si, s ->
+                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Text("${si + 1}", Modifier.width(32.dp))
+                    SmallNumberField(s.weight, { onSetChange(si, s.copy(weight = it)) }, "kg", true, Modifier.weight(1f))
+                    SmallNumberField(s.reps, { onSetChange(si, s.copy(reps = it)) }, "reps", false, Modifier.weight(1f))
+                    Checkbox(checked = s.done, onCheckedChange = { onSetChange(si, s.copy(done = it)) })
+                }
+            }
+            Row {
+                TextButton(onClick = onAddSet) { Text("+ Add set") }
+                if (ex.sets.size > 1) TextButton(onClick = onRemoveSet) { Text("− Remove set") }
+            }
+        }
+    }
+}
+
+@Composable
+private fun SmallNumberField(
+    value: String,
+    onChange: (String) -> Unit,
+    hint: String,
+    decimal: Boolean,
+    modifier: Modifier,
+) {
+    OutlinedTextField(
+        value = value,
+        onValueChange = { input -> onChange(input.filter { it.isDigit() || (decimal && it == '.') }.take(6)) },
+        placeholder = { Text(hint) },
+        singleLine = true,
+        keyboardOptions = KeyboardOptions(keyboardType = if (decimal) KeyboardType.Decimal else KeyboardType.Number),
+        modifier = modifier,
+    )
+}
+
+@Composable
+private fun SwapDialog(
+    currentId: String,
+    repo: ExerciseRepo,
+    onDismiss: () -> Unit,
+    onPick: (String) -> Unit,
+) {
+    var query by remember { mutableStateOf("") }
+    val options = remember(currentId) { repo.alternatives(currentId) }
+    val q = query.trim()
+    val shown = options.filter {
+        q.isEmpty() || it.name.contains(q, ignoreCase = true) || (it.equipment ?: "").contains(q, ignoreCase = true)
+    }
+
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        title = { Text("Swap ${repo.name(currentId)}") },
+        text = {
+            Column {
+                OutlinedTextField(
+                    value = query,
+                    onValueChange = { query = it },
+                    label = { Text("Search, e.g. machine or dumbbell") },
+                    singleLine = true,
+                    modifier = Modifier.fillMaxWidth(),
+                )
+                Spacer(Modifier.height(8.dp))
+                if (shown.isEmpty()) Text("No matches.")
+                LazyColumn(Modifier.heightIn(max = 360.dp)) {
+                    items(shown) { ex ->
+                        Column {
+                            Column(
+                                Modifier
+                                    .fillMaxWidth()
+                                    .clickable { onPick(ex.id) }
+                                    .padding(vertical = 10.dp),
+                            ) {
+                                Text(ex.name)
+                                Text(ex.equipment ?: "no equipment listed", style = MaterialTheme.typography.bodySmall)
+                            }
+                            HorizontalDivider()
+                        }
+                    }
+                }
+            }
+        },
+        confirmButton = { TextButton(onClick = onDismiss) { Text("Cancel") } },
+    )
+}

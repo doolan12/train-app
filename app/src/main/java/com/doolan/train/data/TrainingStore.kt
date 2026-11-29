@@ -1,0 +1,47 @@
+package com.doolan.train.data
+
+import android.content.Context
+import com.doolan.train.training.Draft
+import com.doolan.train.training.Program
+import com.doolan.train.training.Session
+import kotlinx.serialization.builtins.ListSerializer
+import kotlinx.serialization.json.Json
+import java.io.File
+
+/** Saves the programme, logged sessions and any workout in progress as JSON on the phone. */
+class TrainingStore(context: Context) {
+    private val dir: File = context.filesDir
+    private val json = Json { ignoreUnknownKeys = true }
+    private val sessionList = ListSerializer(Session.serializer())
+
+    fun loadProgram(): Program? = read("program.json") { json.decodeFromString(Program.serializer(), it) }
+
+    fun saveProgram(p: Program?) = write("program.json", p?.let { json.encodeToString(Program.serializer(), it) })
+
+    fun loadSessions(): List<Session> = read("sessions.json") { json.decodeFromString(sessionList, it) } ?: emptyList()
+
+    fun saveSessions(list: List<Session>) = write("sessions.json", json.encodeToString(sessionList, list))
+
+    fun loadDraft(): Draft? = read("draft.json") { json.decodeFromString(Draft.serializer(), it) }
+
+    fun saveDraft(d: Draft?) = write("draft.json", d?.let { json.encodeToString(Draft.serializer(), it) })
+
+    private fun <T> read(name: String, parse: (String) -> T): T? = runCatching {
+        val f = File(dir, name)
+        if (f.exists()) parse(f.readText()) else null
+    }.getOrNull()
+
+    private fun write(name: String, text: String?) {
+        val f = File(dir, name)
+        if (text == null) {
+            f.delete()
+            return
+        }
+        val tmp = File(dir, "$name.tmp")
+        tmp.writeText(text)
+        if (!tmp.renameTo(f)) {
+            f.writeText(text)
+            tmp.delete()
+        }
+    }
+}
