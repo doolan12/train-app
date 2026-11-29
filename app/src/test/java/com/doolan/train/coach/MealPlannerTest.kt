@@ -122,4 +122,49 @@ class MealPlannerTest {
     fun usdaQueryDropsBrackets() {
         assertEquals("Greek yoghurt plain", MealPlanner.usdaQuery("Greek yoghurt (Chobani) plain"))
     }
+
+    private fun food(name: String, kcal: Double) = FoodItem(name, MealPlanner.SOURCE, kcal, 20.0, 5.0, 10.0)
+
+    @Test
+    fun shoppingListAddsUpAcrossDays() {
+        val mon = MealPlan(listOf(PlannedFood(Meal.DINNER, food("Chicken breast, raw", 120.0), 200.0)))
+        val tue = MealPlan(
+            listOf(
+                PlannedFood(Meal.LUNCH, food("chicken breast, raw ", 120.0), 900.0),
+                PlannedFood(Meal.BREAKFAST, food("Rolled oats", 380.0), 80.0),
+            ),
+        )
+        val list = MealPlanner.shoppingList(listOf(DayPlan("2026-11-30", mon), DayPlan("2026-12-01", tue)))
+        assertEquals(2, list.size)
+        assertEquals("Chicken breast, raw", list[0].name)
+        assertEquals(1100.0, list[0].grams, 0.01)
+        assertEquals(2, list[0].days)
+        assertEquals("1.1 kg", MealPlanner.amount(1100.0))
+        assertEquals("80 g", MealPlanner.amount(80.0))
+        assertEquals("2 kg", MealPlanner.amount(2000.0))
+        assertTrue(MealPlanner.shoppingText(list).contains("• Rolled oats: 80 g"))
+    }
+
+    @Test
+    fun redoingOneMealKeepsTheOthers() {
+        val plan = MealPlan(
+            listOf(
+                PlannedFood(Meal.BREAKFAST, food("Oats", 400.0), 100.0),
+                PlannedFood(Meal.DINNER, food("Steak", 200.0), 250.0),
+            ),
+        )
+        val target = MealPlanner.mealTarget(plan, Meal.DINNER)
+        assertEquals(500, target.calories)
+        val fresh = MealPlan(listOf(PlannedFood(Meal.LUNCH, food("Salmon", 200.0), 250.0)))
+        val result = MealPlanner.replaceMeal(plan, Meal.DINNER, fresh)
+        assertEquals(listOf("Oats", "Salmon"), result.items.map { it.food.name })
+        assertEquals(Meal.DINNER, result.items[1].meal)
+    }
+
+    @Test
+    fun promptAsksForVarietyWhenOtherDaysArePlanned() {
+        val t = MacroTargets(2500, 180, 70, 280)
+        assertTrue(MealPlanner.systemPrompt(t, Meal.entries, "", null, listOf("Salmon")).contains("Salmon"))
+        assertTrue(!MealPlanner.systemPrompt(t, Meal.entries, "", null).contains("variety"))
+    }
 }

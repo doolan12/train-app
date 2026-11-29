@@ -1,6 +1,7 @@
 package com.doolan.train.data
 
 import android.content.Context
+import com.doolan.train.coach.DayPlan
 import com.doolan.train.food.FoodEntry
 import kotlinx.serialization.builtins.ListSerializer
 import kotlinx.serialization.json.Json
@@ -25,6 +26,18 @@ class FoodStore(context: Context) {
             file.writeText(text)
             tmp.delete()
         }
+    }
+
+    private val weekFile = File(context.filesDir, "meal_week.json")
+    private val weekSerializer = ListSerializer(DayPlan.serializer())
+
+    /** The AI meal plan being worked on (one or more days), so it survives leaving the screen. */
+    fun loadMealWeek(): List<DayPlan> = runCatching {
+        if (weekFile.exists()) json.decodeFromString(weekSerializer, weekFile.readText()) else emptyList()
+    }.getOrDefault(emptyList())
+
+    fun saveMealWeek(days: List<DayPlan>) {
+        if (days.isEmpty()) weekFile.delete() else weekFile.writeText(json.encodeToString(weekSerializer, days))
     }
 
     /** Food likes, dislikes and things to avoid, given to the AI meal planner. */

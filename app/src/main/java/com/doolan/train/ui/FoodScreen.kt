@@ -103,14 +103,13 @@ fun FoodScreen(profileStore: ProfileStore, trainingStore: TrainingStore) {
         })
         FoodView.Plan -> MealPlanScreen(
             day = LocalDate.parse(day),
-            dayEntries = entries.filter { it.date == day },
+            entries = entries,
             targets = targets,
             foodStore = foodStore,
             trainingStore = trainingStore,
             onBack = { view = FoodView.Diary },
-            onSave = { newEntries ->
-                save(entries + newEntries)
-                view = FoodView.Diary
+            onSave = { newEntries, replace ->
+                save(entries.filterNot { (it.date to it.meal) in replace } + newEntries)
             },
         )
         is FoodView.Add -> AddFoodScreen(
