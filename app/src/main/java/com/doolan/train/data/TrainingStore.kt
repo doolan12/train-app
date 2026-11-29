@@ -3,6 +3,8 @@ package com.doolan.train.data
 import android.content.Context
 import com.doolan.train.training.Draft
 import com.doolan.train.training.Program
+import com.doolan.train.training.RunLog
+import com.doolan.train.training.RunProgram
 import com.doolan.train.training.Session
 import kotlinx.serialization.builtins.ListSerializer
 import kotlinx.serialization.json.Json
@@ -25,6 +27,18 @@ class TrainingStore(context: Context) {
     fun loadDraft(): Draft? = read("draft.json") { json.decodeFromString(Draft.serializer(), it) }
 
     fun saveDraft(d: Draft?) = write("draft.json", d?.let { json.encodeToString(Draft.serializer(), it) })
+
+    private val runList = ListSerializer(RunLog.serializer())
+
+    fun loadRunProgram(): RunProgram? =
+        read("run_program.json") { json.decodeFromString(RunProgram.serializer(), it) }
+
+    fun saveRunProgram(p: RunProgram?) =
+        write("run_program.json", p?.let { json.encodeToString(RunProgram.serializer(), it) })
+
+    fun loadRuns(): List<RunLog> = read("runs.json") { json.decodeFromString(runList, it) } ?: emptyList()
+
+    fun saveRuns(list: List<RunLog>) = write("runs.json", json.encodeToString(runList, list))
 
     private fun <T> read(name: String, parse: (String) -> T): T? = runCatching {
         val f = File(dir, name)
