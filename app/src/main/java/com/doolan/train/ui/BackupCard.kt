@@ -27,6 +27,8 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import com.doolan.train.data.Backup
+import com.doolan.train.data.FoodStore
+import com.doolan.train.data.TrainingStore
 import com.doolan.train.reminders.ReminderStore
 import com.doolan.train.reminders.WeeklyReminder
 import java.time.LocalDate
@@ -42,6 +44,7 @@ fun BackupCard() {
     val context = LocalContext.current
     var message by remember { mutableStateOf<String?>(null) }
     var pending by remember { mutableStateOf<String?>(null) }
+    var askClear by remember { mutableStateOf(false) }
 
     val saveLauncher = rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument("application/json")) { uri ->
         if (uri == null) return@rememberLauncherForActivityResult
@@ -83,7 +86,38 @@ fun BackupCard() {
                 }) { Text("Restore") }
             }
             message?.let { Text(it, style = MaterialTheme.typography.bodySmall) }
+            TextButton(onClick = { askClear = true }) { Text("Clear logged history…") }
         }
+    }
+
+    if (askClear) {
+        AlertDialog(
+            onDismissRequest = { askClear = false },
+            title = { Text("Clear all logged history?") },
+            text = {
+                Text(
+                    "This deletes every logged workout, run, weigh-in and food diary entry. " +
+                        "Your plans, targets and settings stay. It can't be undone, so save a backup first " +
+                        "if you might want them back.",
+                )
+            },
+            confirmButton = {
+                TextButton(onClick = {
+                    askClear = false
+                    runCatching {
+                        val training = TrainingStore(context)
+                        training.saveSessions(emptyList())
+                        training.saveRuns(emptyList())
+                        training.saveWeights(emptyList())
+                        training.saveDraft(null)
+                        FoodStore(context).saveEntries(emptyList())
+                    }.onSuccess {
+                        context.findActivity()?.recreate() // reload every screen without the old history
+                    }.onFailure { message = "Couldn't clear the history. Try again." }
+                }) { Text("Clear") }
+            },
+            dismissButton = { TextButton(onClick = { askClear = false }) { Text("Cancel") } },
+        )
     }
 
     pending?.let { text ->
