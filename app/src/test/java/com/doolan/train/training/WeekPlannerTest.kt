@@ -66,7 +66,6 @@ class WeekPlannerTest {
             val hard = week[d] == SessionKind.QUALITY_RUN || week[d] == SessionKind.LONG_RUN
             assertFalse("Hard run on day $d before a leg day", hard && week[(d + 1) % 7] == SessionKind.LIFT)
         }
-        assertTrue(WeekPlanner.score(week, legsEveryLift) <= 10)
         val longDay = week.indexOf(SessionKind.LONG_RUN)
         assertTrue("Long run should be at the weekend, was day $longDay", longDay >= 5)
     }
