@@ -223,6 +223,7 @@ private fun ProgramSetup(
     var minutes by rememberSaveable { mutableIntStateOf(defaultOptions.sessionMinutes) }
     var priority by remember { mutableStateOf(defaultOptions.priority.toSet()) }
     var avoid by remember { mutableStateOf(defaultOptions.avoid.toSet()) }
+    var split by rememberSaveable { mutableStateOf(defaultOptions.split) }
     var timeSavers by rememberSaveable { mutableStateOf(defaultOptions.timeSavers) }
     val minuteChoices = listOf(45, 60, 75, 90)
 
@@ -247,10 +248,27 @@ private fun ProgramSetup(
 
         SectionTitle("Training days per week")
         ChipRow((1..7).map { it.toString() }, days - 1) { days = it + 1 }
-        Text(
-            splitName(days) + if (days == 7) ", plus one rest day." else ".",
-            style = MaterialTheme.typography.bodySmall,
-        )
+        val splits = ProgramGenerator.splitsFor(days)
+        val chosenSplit = if (split in splits) split else com.doolan.train.training.Split.AUTO
+        if (splits.size > 1) {
+            SectionTitle("Split")
+            MultiChipRow(splits.map { it.label }, setOf(splits.indexOf(chosenSplit))) { split = splits[it] }
+            Text(
+                chosenSplit.detail + when {
+                    chosenSplit == com.doolan.train.training.Split.PUSH_PULL_LEGS && days == 3 ->
+                        " With 3 days, each muscle is trained once a week, so each session is bigger. " +
+                            "Your priority muscles still get hit twice."
+                    chosenSplit == com.doolan.train.training.Split.AUTO -> " For you: " + splitName(days).lowercase() + "."
+                    else -> ""
+                } + if (days == 7) " Plus one rest day." else "",
+                style = MaterialTheme.typography.bodySmall,
+            )
+        } else {
+            Text(
+                splitName(days) + if (days == 7) ", plus one rest day." else ".",
+                style = MaterialTheme.typography.bodySmall,
+            )
+        }
 
         SectionTitle("Experience")
         ChipRow(Experience.entries.map { it.label }, experience.ordinal) { experience = Experience.entries[it] }
@@ -312,6 +330,7 @@ private fun ProgramSetup(
                     priority = MuscleGroup.entries.filter { it in priority },
                     avoid = Avoid.entries.filter { it in avoid },
                     timeSavers = timeSavers,
+                    split = if (split in ProgramGenerator.splitsFor(days)) split else com.doolan.train.training.Split.AUTO,
                 ),
             )
         }, modifier = Modifier.fillMaxWidth()) {

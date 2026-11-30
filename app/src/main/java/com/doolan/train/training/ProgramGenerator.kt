@@ -231,7 +231,39 @@ object ProgramGenerator {
         Avoid.SPLIT_SQUAT to mapOf("Split_Squat_with_Dumbbells" to listOf("Leg_Press", "Goblet_Squat", "Leg_Extensions")),
     )
 
-    private fun templateFor(daysPerWeek: Int): List<DayTemplate> = when (daysPerWeek.coerceIn(1, 7)) {
+    private fun templateFor(daysPerWeek: Int, split: Split = Split.AUTO): List<DayTemplate> {
+        val d = daysPerWeek.coerceIn(1, 7)
+        return when (split) {
+            Split.AUTO -> autoTemplate(d)
+            Split.FULL_BODY -> List(minOf(d, 6)) { listOf(FULL_A, FULL_B, FULL_C)[it % 3] }.let { days ->
+                if (d <= 3) days else days.mapIndexed { i, t -> if (i >= 3) DayTemplate(t.name + " (2)", t.items) else t }
+            }
+            Split.UPPER_LOWER -> when (d) {
+                1 -> listOf(FULL_A)
+                2 -> listOf(UPPER_1, LOWER_1)
+                3 -> listOf(UPPER_1, LOWER_1, UPPER_2)
+                4 -> listOf(UPPER_1, LOWER_1, UPPER_2, LOWER_2)
+                else -> listOf(UPPER_1, LOWER_1, UPPER_2, LOWER_2, UPPER_1, LOWER_1).take(minOf(d, 6))
+                    .mapIndexed { i, t -> if (i >= 4) DayTemplate(t.name + " (2)", t.items) else t }
+            }
+            Split.PUSH_PULL_LEGS -> when (d) {
+                1, 2 -> autoTemplate(d)
+                3 -> listOf(PUSH_1, PULL_1, LEGS_1)
+                4 -> listOf(PUSH_1, PULL_1, LEGS_1, UPPER_2)
+                5 -> listOf(PUSH_1, PULL_1, LEGS_1, PUSH_2, PULL_2)
+                else -> listOf(PUSH_1, PULL_1, LEGS_1, PUSH_2, PULL_2, LEGS_2)
+            }
+        }
+    }
+
+    /** Which splits make sense for this many days a week. */
+    fun splitsFor(days: Int): List<Split> = when {
+        days <= 1 -> listOf(Split.AUTO)
+        days == 2 -> listOf(Split.AUTO, Split.UPPER_LOWER)
+        else -> Split.entries.toList()
+    }
+
+    private fun autoTemplate(daysPerWeek: Int): List<DayTemplate> = when (daysPerWeek.coerceIn(1, 7)) {
         1 -> listOf(FULL_A)
         2 -> listOf(FULL_A, FULL_B)
         3 -> listOf(FULL_A, FULL_B, FULL_C)
@@ -263,7 +295,7 @@ object ProgramGenerator {
         startDate: LocalDate,
         options: ProgramOptions = ProgramOptions(),
     ): Program {
-        var days = templateFor(daysPerWeek).map { t ->
+        var days = templateFor(daysPerWeek, options.split).map { t ->
             // 1. Swap out movements to avoid (never repeating an exercise within a day).
             val ids = mutableListOf<String>()
             val items = t.items.map { item ->
@@ -345,7 +377,7 @@ object ProgramGenerator {
         while (estimateMinutes(d) > minutes) {
             val accessories = d.slots.filter { it.role == SlotRole.ACCESSORY && !it.priority }
             if (accessories.size > 1) {
-                d = d.copy(slots = d.slots - accessories.last())
+                d = tidyPairs(d.copy(slots = d.slots - accessories.last()))
                 continue
             }
             val trim = d.slots.lastOrNull { it.role != SlotRole.MAIN && !it.priority && it.sets > 2 }
@@ -391,6 +423,12 @@ object ProgramGenerator {
             ?: day.slots.lastOrNull { it.role == SlotRole.SECONDARY && !it.lowerBody && !it.dropSet && it.sets >= 3 }
             ?: return null
         return day.copy(slots = day.slots.map { if (it === target) it.copy(sets = it.sets - 1, dropSet = true) else it })
+    }
+
+    /** A superset needs both exercises: if one was cut, the other goes back to normal. */
+    fun tidyPairs(day: WorkoutDay): WorkoutDay {
+        val counts = day.slots.mapNotNull { it.pair }.groupingBy { it }.eachCount()
+        return day.copy(slots = day.slots.map { if (it.pair != null && counts[it.pair] != 2) it.copy(pair = null) else it })
     }
 
     /** "Superset with …" / "drop set" note for a slot, or null. */
@@ -460,8 +498,8 @@ object ProgramGenerator {
     }
 
     /** For each day of the split, whether it trains legs. Used to keep hard runs away from leg days. */
-    fun legDays(daysPerWeek: Int): List<Boolean> =
-        templateFor(daysPerWeek).map { d -> d.items.any { it.lower } }
+    fun legDays(daysPerWeek: Int, split: Split = Split.AUTO): List<Boolean> =
+        templateFor(daysPerWeek, split).map { d -> d.items.any { it.lower } }
 
     /** Every exercise id the generator can use, for checking against the bundled list. */
     fun allTemplateIds(): Set<String> =

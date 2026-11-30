@@ -193,4 +193,19 @@ class ProgramGeneratorTest {
             assertEquals(slot.dropSet, draft.exercises[i].sets.last().drop)
         }
     }
+
+    @Test
+    fun threeDayPushPullLegs() {
+        val p = ProgramGenerator.generate(
+            LiftGoal.HYPERTROPHY, 3, LocalDate.of(2026, 11, 30),
+            ProgramOptions(split = Split.PUSH_PULL_LEGS, priority = listOf(MuscleGroup.CHEST)),
+        )
+        assertEquals(listOf("Push A", "Pull A", "Legs A"), p.days.map { it.name })
+        assertEquals(listOf(false, false, true), ProgramGenerator.legDays(3, Split.PUSH_PULL_LEGS))
+        // Priority chest still trained on at least two days.
+        assertTrue(p.days.count { d -> d.slots.any { ProgramGenerator.groupOf(it.exerciseId) == MuscleGroup.CHEST } } >= 2)
+        assertEquals(listOf("Full body A", "Full body B", "Full body C"), ProgramGenerator.generate(LiftGoal.HYPERTROPHY, 3, LocalDate.of(2026, 11, 30)).days.map { it.name })
+        assertTrue(Split.PUSH_PULL_LEGS in ProgramGenerator.splitsFor(3))
+        assertEquals(listOf(Split.AUTO), ProgramGenerator.splitsFor(1))
+    }
 }

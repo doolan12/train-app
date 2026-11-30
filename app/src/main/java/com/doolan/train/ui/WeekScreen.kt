@@ -138,7 +138,7 @@ fun WeekScreen(store: TrainingStore, profileStore: ProfileStore, onOpenTab: (Int
                                 )
                                 store.saveRunProgram(newRunPlan)
                             }
-                            val legs = if (liftGoal != null) ProgramGenerator.legDays(fit.liftDays) else emptyList()
+                            val legs = if (liftGoal != null) ProgramGenerator.legDays(fit.liftDays, program?.options?.split ?: com.doolan.train.training.Split.AUTO) else emptyList()
                             val plan = WeekPlanner.build(
                                 available = available,
                                 fit = fit,
@@ -209,7 +209,7 @@ private fun WeekSetup(
     val fit = WeekPlanner.fit(liftGoal != null, liftDays, runTarget != null, available.size)
     val fitError = fit.error
     val preview: List<SessionKind?>? = if (fitError == null) {
-        val legs = if (liftGoal != null) ProgramGenerator.legDays(fit.liftDays) else emptyList()
+        val legs = if (liftGoal != null) ProgramGenerator.legDays(fit.liftDays, program?.options?.split ?: com.doolan.train.training.Split.AUTO) else emptyList()
         WeekPlanner.layout(available.toList(), fit.liftDays, fit.runsPerWeek, legs, sport)
     } else {
         null

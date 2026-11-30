@@ -25,6 +25,14 @@ enum class LiftGoal(val label: String) {
 
 enum class SlotRole { MAIN, SECONDARY, ACCESSORY }
 
+/** How the week's workouts are split up. */
+enum class Split(val label: String, val detail: String) {
+    AUTO("Best for my days", "Full body for 1–3 days, upper/lower for 4, push/pull/legs for 5–6."),
+    FULL_BODY("Full body", "Every muscle each session. Most muscle growth per session for 1–3 days a week."),
+    UPPER_LOWER("Upper / lower", "Alternate upper and lower body days."),
+    PUSH_PULL_LEGS("Push / pull / legs", "Push (chest, shoulders, triceps), pull (back, biceps), legs. Longer, more focused sessions."),
+}
+
 enum class Experience(val label: String, val detail: String) {
     BEGINNER("Beginner", "Under a year of regular lifting"),
     INTERMEDIATE("Intermediate", "1 to 3 years"),
@@ -58,6 +66,7 @@ data class ProgramOptions(
     val sessionMinutes: Int = 75,
     val priority: List<MuscleGroup> = emptyList(),
     val avoid: List<Avoid> = emptyList(),
+    val split: Split = Split.AUTO,
     /** Use supersets and drop sets to fit the work into shorter sessions. */
     val timeSavers: Boolean = true,
 )
