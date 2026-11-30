@@ -139,15 +139,6 @@ object ProgramGenerator {
         T("Seated_Calf_Raise", ACC, true),
     )
 
-    private fun templateFor(daysPerWeek: Int): List<DayTemplate> = when (daysPerWeek.coerceIn(1, 7)) {
-        1 -> listOf(FULL_A)
-        2 -> listOf(FULL_A, FULL_B)
-        3 -> listOf(FULL_A, FULL_B, FULL_C)
-        4 -> listOf(UPPER_1, LOWER_1, UPPER_2, LOWER_2)
-        5 -> listOf(PUSH_1, PULL_1, LEGS_1, UPPER_2, LOWER_2)
-        else -> listOf(PUSH_1, PULL_1, LEGS_1, PUSH_2, PULL_2, LEGS_2) // 7 days uses 6 plus a rest day
-    }
-
     /** Sets, lowest reps, highest reps. */
     fun scheme(goal: LiftGoal, role: SlotRole): Triple<Int, Int, Int> = when (goal) {
         LiftGoal.STRENGTH -> when (role) {
