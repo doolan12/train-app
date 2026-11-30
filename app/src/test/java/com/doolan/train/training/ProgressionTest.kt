@@ -117,4 +117,52 @@ class ProgressionTest {
         assertEquals("60", formatKg(60.0))
         assertEquals("62.5", formatKg(62.5))
     }
+
+    private fun at(week: Int, date: String, vararg sets: Pair<Double, Int>) = session(date, 0, *sets).copy(week = week)
+
+    @Test
+    fun stalledLiftDropsTenPercent() {
+        val history = listOf(
+            at(1, "2026-11-01", 100.0 to 8, 100.0 to 7, 100.0 to 7),
+            at(2, "2026-11-08", 100.0 to 8, 100.0 to 7, 100.0 to 6),
+            at(3, "2026-11-15", 100.0 to 7, 100.0 to 7, 100.0 to 7),
+        )
+        val s = Progression.suggestion(bench, history)!!
+        assertEquals(90.0, s.weightKg, 0.01)
+        assertTrue(s.note!!.contains("10%"))
+    }
+
+    @Test
+    fun slowProgressIsNotAStall() {
+        val history = listOf(
+            at(1, "2026-11-01", 100.0 to 7, 100.0 to 7, 100.0 to 6),
+            at(2, "2026-11-08", 100.0 to 8, 100.0 to 7, 100.0 to 7),
+            at(3, "2026-11-15", 100.0 to 9, 100.0 to 8, 100.0 to 8),
+        )
+        assertEquals(100.0, Progression.suggestedWeight(bench, history)!!, 0.0)
+    }
+
+    @Test
+    fun deloadSessionsAreIgnored() {
+        val history = listOf(
+            at(3, "2026-11-15", 100.0 to 10, 100.0 to 10, 100.0 to 10),
+            at(4, "2026-11-22", 100.0 to 6, 100.0 to 6),
+        )
+        assertEquals(102.5, Progression.suggestedWeight(bench, history)!!, 0.0)
+    }
+
+    @Test
+    fun warmupsBuildToTheWorkingWeight() {
+        val w = Progression.warmups("Barbell_Bench_Press_-_Medium_Grip", 100.0)
+        assertEquals(listOf(20.0, 40.0, 60.0, 80.0), w.map { it.weightKg })
+        assertTrue(Progression.warmups("Side_Lateral_Raise", 10.0).isEmpty())
+        assertEquals(listOf(40.0, 60.0, 80.0), Progression.warmups("Leg_Press", 100.0).map { it.weightKg })
+    }
+
+    @Test
+    fun deloadWeekDraftHasHalfTheSets() {
+        val first = program.days[0].slots[0]
+        val d = Progression.newDraft(program, 0, emptyList(), start.plusWeeks(3))
+        assertEquals((first.sets + 1) / 2, d.exercises[0].sets.size)
+    }
 }

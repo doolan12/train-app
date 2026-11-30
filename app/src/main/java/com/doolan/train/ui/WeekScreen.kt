@@ -62,6 +62,7 @@ import com.doolan.train.training.LiftGoal
 import com.doolan.train.training.PlannedDay
 import com.doolan.train.training.Program
 import com.doolan.train.training.ProgramGenerator
+import com.doolan.train.training.ProgramOptions
 import com.doolan.train.training.RunLog
 import com.doolan.train.training.RunPlanner
 import com.doolan.train.training.RunProgram
@@ -121,7 +122,7 @@ fun WeekScreen(store: TrainingStore, profileStore: ProfileStore, onOpenTab: (Int
                             var newProgram = program
                             var newRunPlan = runPlan
                             if (liftGoal != null) {
-                                newProgram = ProgramGenerator.generate(liftGoal, fit.liftDays, today)
+                                newProgram = ProgramGenerator.generate(liftGoal, fit.liftDays, today, program?.options ?: ProgramOptions(sessionMinutes = 60))
                                 store.saveProgram(newProgram)
                                 store.saveDraft(null)
                             }

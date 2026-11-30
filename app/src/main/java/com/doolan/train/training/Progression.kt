@@ -11,19 +11,64 @@ object Progression {
             s.exercises.firstOrNull { it.exerciseId == exerciseId && it.sets.isNotEmpty() }
         }
 
+    /** Today's weight and, when it changed for a reason, a short explanation. */
+    data class Suggestion(val weightKg: Double, val note: String? = null)
+
     /**
-     * Rule: if last time every programmed set reached the top of the rep range,
-     * add the slot's increment to the first set's weight. Otherwise repeat it.
-     * Returns null when the exercise has never been logged.
+     * Double progression, like most coaches use:
+     *  - every set hit the top of the rep range last time → add the slot's increment;
+     *  - stuck at the same weight for 3 normal sessions with no more reps → drop 10% and build back up;
+     *  - otherwise repeat the weight and aim for more reps.
+     * Deload-week sessions are ignored. Returns null when the exercise has never been logged.
      */
-    fun suggestedWeight(slot: Slot, sessions: List<Session>): Double? {
-        val last = lastLog(slot.exerciseId, sessions) ?: return null
+    fun suggestion(slot: Slot, sessions: List<Session>): Suggestion? {
+        val history = sessions.filter { !ProgramGenerator.isDeloadWeek(it.week) }
+            .mapNotNull { s -> s.exercises.firstOrNull { it.exerciseId == slot.exerciseId && it.sets.isNotEmpty() } }
+        val last = history.lastOrNull() ?: lastLog(slot.exerciseId, sessions) ?: return null
         val working = last.sets.first().weightKg
-        return if (hitTopOfRange(slot, last)) working + slot.incrementKg else working
+        if (hitTopOfRange(slot, last)) {
+            return Suggestion(working + slot.incrementKg, "You hit every rep last time, so +${formatKg(slot.incrementKg)} kg.")
+        }
+        if (stalled(slot, history)) {
+            val step = if (slot.incrementKg > 0) slot.incrementKg / 2 else 1.25
+            val reset = (Math.floor(working * 0.9 / step) * step).coerceAtLeast(step)
+            return Suggestion(
+                reset,
+                "Stuck at ${formatKg(working)} kg for 3 sessions, so drop 10% and build back up. " +
+                    "This usually breaks the plateau within a few weeks.",
+            )
+        }
+        return Suggestion(working)
+    }
+
+    fun suggestedWeight(slot: Slot, sessions: List<Session>): Double? = suggestion(slot, sessions)?.weightKg
+
+    /** The same weight 3 sessions running, never reaching the top of the range, and no more total reps. */
+    fun stalled(slot: Slot, history: List<ExerciseLog>): Boolean {
+        val lastThree = history.takeLast(3)
+        if (lastThree.size < 3) return false
+        val w = lastThree.first().sets.first().weightKg
+        if (lastThree.any { it.sets.first().weightKg != w || hitTopOfRange(slot, it) }) return false
+        return lastThree.last().sets.sumOf { it.reps } <= lastThree.first().sets.sumOf { it.reps }
     }
 
     fun hitTopOfRange(slot: Slot, last: ExerciseLog): Boolean =
-        last.sets.size >= slot.sets && last.sets.all { it.reps >= slot.repMax }
+        last.sets.size >= minOf(slot.sets, last.targetSets.coerceAtLeast(1)) && last.sets.all { it.reps >= slot.repMax }
+
+    /**
+     * Warm-up sets before a heavy lift (not logged): building up so the working sets feel smooth.
+     * Barbell lifts start with the empty 20 kg bar.
+     */
+    fun warmups(exerciseId: String, workKg: Double): List<SetLog> {
+        if (workKg < 30) return emptyList()
+        val barbell = exerciseId.contains("Barbell") || exerciseId.contains("Deadlift")
+        val steps = listOf(0.4 to 10, 0.6 to 6, 0.8 to 3)
+        val sets = steps.map { (pct, reps) -> SetLog(roundPlate(workKg * pct), reps) }
+        val first = if (barbell) listOf(SetLog(20.0, 10)) else emptyList()
+        return (first + sets).filter { it.weightKg < workKg && (!barbell || it.weightKg >= 20) }.distinctBy { it.weightKg }
+    }
+
+    private fun roundPlate(kg: Double) = Math.round(kg / 2.5) * 2.5
 
     /** Sessions logged since this programme started. */
     fun sessionsInProgram(program: Program, sessions: List<Session>): List<Session> =
@@ -51,7 +96,8 @@ object Progression {
             date = today.toString(),
             exercises = program.days[dayIndex].slots.map { slot ->
                 val w = suggestedWeight(slot, sessions)?.let(::formatKg) ?: ""
-                DraftExercise(slot.exerciseId, List(slot.sets) { DraftSet(weight = w) })
+                val sets = ProgramGenerator.setsFor(program, slot, weekNumber(program, today))
+                DraftExercise(slot.exerciseId, List(sets) { DraftSet(weight = w) })
             },
         )
 
@@ -65,7 +111,8 @@ object Progression {
                 val r = s.reps.toIntOrNull()
                 if (s.done && w != null && r != null && r > 0) SetLog(w, r) else null
             }
-            if (sets.isEmpty()) null else ExerciseLog(ex.exerciseId, slot.sets, slot.repMin, slot.repMax, sets)
+            val target = ProgramGenerator.setsFor(program, slot, weekNumber(program, LocalDate.parse(draft.date)))
+            if (sets.isEmpty()) null else ExerciseLog(ex.exerciseId, target, slot.repMin, slot.repMax, sets)
         }
         return Session(
             date = draft.date,

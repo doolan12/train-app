@@ -299,6 +299,19 @@ internal fun ChipRow(labels: List<String>, selected: Int, onSelect: (Int) -> Uni
     }
 }
 
+/** Like [ChipRow], but any number can be picked. Wraps onto more lines. */
+@OptIn(androidx.compose.foundation.layout.ExperimentalLayoutApi::class)
+@Composable
+internal fun MultiChipRow(labels: List<String>, selected: Set<Int>, onToggle: (Int) -> Unit) {
+    androidx.compose.foundation.layout.FlowRow(
+        horizontalArrangement = Arrangement.spacedBy(8.dp),
+    ) {
+        labels.forEachIndexed { i, label ->
+            FilterChip(selected = i in selected, onClick = { onToggle(i) }, label = { Text(label) })
+        }
+    }
+}
+
 @Composable
 private fun TargetsCard(t: MacroTargets) {
     Card(modifier = Modifier.fillMaxWidth()) {

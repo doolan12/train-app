@@ -78,4 +78,71 @@ class ProgramGeneratorTest {
         val back = json.decodeFromString(Program.serializer(), json.encodeToString(Program.serializer(), p))
         assertEquals(p, back)
     }
+
+    @Test
+    fun avoidedMovementsAreSwappedOut() {
+        val p = ProgramGenerator.generate(
+            LiftGoal.HYPERTROPHY, 4, start,
+            ProgramOptions(avoid = listOf(Avoid.DEADLIFT, Avoid.OVERHEAD, Avoid.SPLIT_SQUAT)),
+        )
+        val ids = p.days.flatMap { d -> d.slots.map { it.exerciseId } }
+        assertTrue(ids.none { it == "Barbell_Deadlift" || it.contains("Shoulder_Press") || it == "Split_Squat_with_Dumbbells" })
+        p.days.forEach { d -> assertEquals(d.slots.size, d.slots.map { it.exerciseId }.distinct().size) }
+    }
+
+    @Test
+    fun priorityMusclesGetMoreSetsAndAtLeastTwoDays() {
+        val plain = ProgramGenerator.generate(LiftGoal.HYPERTROPHY, 4, start)
+        val focused = ProgramGenerator.generate(
+            LiftGoal.HYPERTROPHY, 4, start,
+            ProgramOptions(priority = listOf(MuscleGroup.CHEST, MuscleGroup.CALVES)),
+        )
+        fun weeklySets(p: Program, g: MuscleGroup) =
+            p.days.flatMap { it.slots }.filter { ProgramGenerator.groupOf(it.exerciseId) == g }.sumOf { it.sets }
+        assertTrue(weeklySets(focused, MuscleGroup.CHEST) > weeklySets(plain, MuscleGroup.CHEST))
+        assertTrue(weeklySets(focused, MuscleGroup.CALVES) > weeklySets(plain, MuscleGroup.CALVES))
+        assertTrue(focused.days.count { d -> d.slots.any { ProgramGenerator.groupOf(it.exerciseId) == MuscleGroup.CHEST } } >= 2)
+        assertTrue(focused.days.flatMap { it.slots }.filter { ProgramGenerator.groupOf(it.exerciseId) == MuscleGroup.CHEST }.all { it.priority })
+    }
+
+    @Test
+    fun beginnersGetLessVolumeAndAdvancedMore() {
+        fun total(e: Experience) = ProgramGenerator.generate(LiftGoal.HYPERTROPHY, 3, start, ProgramOptions(experience = e))
+            .days.flatMap { it.slots }.sumOf { it.sets }
+        assertTrue(total(Experience.BEGINNER) < total(Experience.INTERMEDIATE))
+        assertTrue(total(Experience.ADVANCED) > total(Experience.INTERMEDIATE))
+    }
+
+    @Test
+    fun sessionsFitTheTimeAvailable() {
+        val p = ProgramGenerator.generate(LiftGoal.STRENGTH, 3, start, ProgramOptions(sessionMinutes = 45))
+        p.days.forEach { assertTrue("${it.name}: ${ProgramGenerator.estimateMinutes(it)} min", ProgramGenerator.estimateMinutes(it) <= 45) }
+        assertTrue(p.days.all { d -> d.slots.any { it.role == SlotRole.MAIN } })
+    }
+
+    @Test
+    fun eightWeekCycleBuildsAndDeloads() {
+        val p = ProgramGenerator.generate(LiftGoal.HYPERTROPHY, 3, start)
+        val raise = p.days[0].slots.first { it.role == SlotRole.ACCESSORY }
+        val main = p.days[0].slots.first { it.role == SlotRole.MAIN }
+        assertEquals(raise.sets, ProgramGenerator.setsFor(p, raise, 1))
+        assertEquals(raise.sets + 1, ProgramGenerator.setsFor(p, raise, 3))
+        assertEquals(main.sets, ProgramGenerator.setsFor(p, main, 3))
+        assertEquals((main.sets + 1) / 2, ProgramGenerator.setsFor(p, main, 4))
+        assertTrue(ProgramGenerator.week(p, 4).deload)
+        assertTrue(ProgramGenerator.week(p, 8).deload)
+        assertEquals("3", ProgramGenerator.week(p, 1).rir)
+        assertTrue(ProgramGenerator.week(p, 7).rir.startsWith("0"))
+        assertTrue(main.restSec > raise.restSec)
+    }
+
+    @Test
+    fun oldSavedProgrammesStillLoad() {
+        val json = Json { ignoreUnknownKeys = true }
+        val old = """{"goal":"STRENGTH","daysPerWeek":1,"startDate":"2026-11-01","days":[{"name":"Full body A","slots":[
+            {"exerciseId":"Hack_Squat","role":"MAIN","lowerBody":true,"sets":5,"repMin":3,"repMax":5,"incrementKg":5.0}]}]}"""
+        val p = json.decodeFromString(Program.serializer(), old)
+        assertEquals(Experience.INTERMEDIATE, p.options.experience)
+        assertEquals(90, p.days[0].slots[0].restSec)
+    }
 }

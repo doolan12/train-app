@@ -25,6 +25,7 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.Card
+import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.Checkbox
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.HorizontalDivider
@@ -56,8 +57,13 @@ import com.doolan.train.training.DraftSet
 import com.doolan.train.training.ExerciseImages
 import com.doolan.train.training.ExerciseLog
 import com.doolan.train.training.ExerciseRepo
+import com.doolan.train.training.Avoid
+import com.doolan.train.training.Experience
 import com.doolan.train.training.LiftGoal
+import com.doolan.train.training.MuscleGroup
+import com.doolan.train.training.ProgramOptions
 import com.doolan.train.training.Program
+import com.doolan.train.training.SlotRole
 import com.doolan.train.training.ProgramGenerator
 import com.doolan.train.training.Progression
 import com.doolan.train.training.Session
@@ -90,10 +96,11 @@ fun TrainScreen(store: TrainingStore, profileStore: ProfileStore, repo: Exercise
                 p == null || changingProgram -> ProgramSetup(
                     defaultDays = p?.daysPerWeek ?: profileStore.loadProfile()?.trainingDays ?: 3,
                     defaultGoal = p?.goal ?: LiftGoal.HYPERTROPHY,
+                    defaultOptions = p?.options ?: ProgramOptions(sessionMinutes = 60),
                     canCancel = p != null,
                     onCancel = { changingProgram = false },
-                    onCreate = { goal, days ->
-                        val np = ProgramGenerator.generate(goal, days, today)
+                    onCreate = { goal, days, options ->
+                        val np = ProgramGenerator.generate(goal, days, today, options)
                         store.saveProgram(np)
                         program = np
                         store.saveDraft(null)
@@ -165,12 +172,18 @@ private fun splitName(days: Int): String = when (days) {
 private fun ProgramSetup(
     defaultDays: Int,
     defaultGoal: LiftGoal,
+    defaultOptions: ProgramOptions,
     canCancel: Boolean,
     onCancel: () -> Unit,
-    onCreate: (LiftGoal, Int) -> Unit,
+    onCreate: (LiftGoal, Int, ProgramOptions) -> Unit,
 ) {
     var goal by rememberSaveable { mutableStateOf(defaultGoal) }
     var days by rememberSaveable { mutableIntStateOf(defaultDays.coerceIn(1, 7)) }
+    var experience by rememberSaveable { mutableStateOf(defaultOptions.experience) }
+    var minutes by rememberSaveable { mutableIntStateOf(defaultOptions.sessionMinutes) }
+    var priority by remember { mutableStateOf(defaultOptions.priority.toSet()) }
+    var avoid by remember { mutableStateOf(defaultOptions.avoid.toSet()) }
+    val minuteChoices = listOf(45, 60, 75, 90)
 
     Column(
         Modifier
@@ -198,7 +211,57 @@ private fun ProgramSetup(
             style = MaterialTheme.typography.bodySmall,
         )
 
-        Button(onClick = { onCreate(goal, days) }, modifier = Modifier.fillMaxWidth()) {
+        SectionTitle("Experience")
+        ChipRow(Experience.entries.map { it.label }, experience.ordinal) { experience = Experience.entries[it] }
+        Text(
+            experience.detail + ". " + when (experience) {
+                Experience.BEGINNER -> "Fewer sets while you learn the lifts; you'll progress quickly."
+                Experience.INTERMEDIATE -> "A standard amount of work for steady progress."
+                Experience.ADVANCED -> "Extra sets on supporting lifts, since you need more to keep growing."
+            },
+            style = MaterialTheme.typography.bodySmall,
+        )
+
+        SectionTitle("Time per session")
+        ChipRow(minuteChoices.map { "$it min" }, minuteChoices.indexOf(minutes).coerceAtLeast(0)) { minutes = minuteChoices[it] }
+        Text(
+            "Workouts are trimmed to fit, dropping smaller exercises first. Your main lifts always stay.",
+            style = MaterialTheme.typography.bodySmall,
+        )
+
+        SectionTitle("Priority muscles (optional)")
+        MultiChipRow(MuscleGroup.entries.map { it.label }, priority.map { it.ordinal }.toSet()) { i ->
+            val g = MuscleGroup.entries[i]
+            priority = if (g in priority) priority - g else priority + g
+        }
+        Text(
+            "Picked muscles get an extra set on each exercise and are trained at least twice a week. " +
+                "Pick 1 to 3: prioritising everything means prioritising nothing.",
+            style = MaterialTheme.typography.bodySmall,
+        )
+
+        SectionTitle("Movements to avoid (optional)")
+        MultiChipRow(Avoid.entries.map { it.label }, avoid.map { it.ordinal }.toSet()) { i ->
+            val a = Avoid.entries[i]
+            avoid = if (a in avoid) avoid - a else avoid + a
+        }
+        Text(
+            "Swapped for a safer exercise that trains the same muscles. Barbell back squats are never used.",
+            style = MaterialTheme.typography.bodySmall,
+        )
+
+        Button(onClick = {
+            onCreate(
+                goal,
+                days,
+                ProgramOptions(
+                    experience = experience,
+                    sessionMinutes = minutes,
+                    priority = MuscleGroup.entries.filter { it in priority },
+                    avoid = Avoid.entries.filter { it in avoid },
+                ),
+            )
+        }, modifier = Modifier.fillMaxWidth()) {
             Text("Create programme")
         }
         if (canCancel) {
@@ -238,6 +301,32 @@ private fun ProgramHome(
                 Text(if (finished) "8-week block finished" else "Week $week of ${program.weeks}")
             }
         }
+        if (!finished) {
+            item {
+                val scheme = ProgramGenerator.week(program, week)
+                Card(
+                    colors = CardDefaults.cardColors(
+                        containerColor = if (scheme.deload) MaterialTheme.colorScheme.tertiaryContainer
+                        else MaterialTheme.colorScheme.primaryContainer,
+                    ),
+                    modifier = Modifier.fillMaxWidth(),
+                ) {
+                    Column(Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                        Text(
+                            if (scheme.deload) "Deload week" else "Effort this week: ${scheme.rir} reps in reserve",
+                            fontWeight = FontWeight.Bold,
+                        )
+                        Text(scheme.note, style = MaterialTheme.typography.bodySmall)
+                        if (!scheme.deload) {
+                            Text(
+                                "Reps in reserve = how many more good reps you could have done when you stop the set.",
+                                style = MaterialTheme.typography.labelSmall,
+                            )
+                        }
+                    }
+                }
+            }
+        }
         if (finished) {
             item {
                 Card(Modifier.fillMaxWidth()) {
@@ -255,7 +344,13 @@ private fun ProgramHome(
                 if (dayIndex == next) Text("Next in your rotation", style = MaterialTheme.typography.bodySmall)
             }
         }
-        items(day.slots) { slot -> SlotSummary(slot, sessions, repo) }
+        items(day.slots) { slot -> SlotSummary(program, week, slot, sessions, repo) }
+        item {
+            Text(
+                "About ${ProgramGenerator.estimateMinutes(day)} minutes, including warm-up.",
+                style = MaterialTheme.typography.bodySmall,
+            )
+        }
         item {
             Button(onClick = { onStart(dayIndex) }, modifier = Modifier.fillMaxWidth()) {
                 Text("Start ${day.name}")
@@ -273,13 +368,19 @@ internal fun describeSets(log: ExerciseLog): String =
     log.sets.joinToString(", ") { "${formatKg(it.weightKg)} kg × ${it.reps}" }
 
 @Composable
-private fun SlotSummary(slot: Slot, sessions: List<Session>, repo: ExerciseRepo) {
+private fun SlotSummary(program: Program, week: Int, slot: Slot, sessions: List<Session>, repo: ExerciseRepo) {
     val last = Progression.lastLog(slot.exerciseId, sessions)
-    val suggested = Progression.suggestedWeight(slot, sessions)
+    val suggestion = Progression.suggestion(slot, sessions)
+    val suggested = suggestion?.weightKg
+    val sets = ProgramGenerator.setsFor(program, slot, week)
     Card(Modifier.fillMaxWidth()) {
         Column(Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-            Text(repo.name(slot.exerciseId), fontWeight = FontWeight.Bold)
-            Text("${slot.sets} sets × ${slot.repMin}–${slot.repMax} reps", style = MaterialTheme.typography.bodySmall)
+            Text(repo.name(slot.exerciseId) + if (slot.priority) "  ★" else "", fontWeight = FontWeight.Bold)
+            Text(
+                "$sets sets × ${slot.repMin}–${slot.repMax} reps · rest ${ProgramGenerator.restText(slot.restSec)}",
+                style = MaterialTheme.typography.bodySmall,
+            )
+            Text(ProgramGenerator.why(slot), style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
             if (last != null) Text("Last time: ${describeSets(last)}", style = MaterialTheme.typography.bodySmall)
             Text(
                 if (suggested != null) {
@@ -290,6 +391,7 @@ private fun SlotSummary(slot: Slot, sessions: List<Session>, repo: ExerciseRepo)
                 style = MaterialTheme.typography.bodySmall,
                 fontWeight = FontWeight.SemiBold,
             )
+            suggestion?.note?.let { Text(it, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.primary) }
         }
     }
 }
@@ -321,6 +423,8 @@ private fun WorkoutScreen(
     ) {
         itemsIndexed(draft.exercises) { i, ex ->
             ExerciseCard(
+                program = program,
+                week = Progression.weekNumber(program, LocalDate.parse(draft.date)),
                 ex = ex,
                 slot = day.slots.getOrNull(i),
                 sessions = sessions,
@@ -415,6 +519,8 @@ private fun WorkoutScreen(
 
 @Composable
 private fun ExerciseCard(
+    program: Program,
+    week: Int,
     ex: DraftExercise,
     slot: Slot?,
     sessions: List<Session>,
@@ -440,11 +546,33 @@ private fun ExerciseCard(
                 TextButton(onClick = onSwap) { Text("Swap") }
             }
             if (slot != null) {
+                val scheme = ProgramGenerator.week(program, week)
+                val sets = ProgramGenerator.setsFor(program, slot, week)
                 Text(
-                    "Target: ${slot.sets} × ${slot.repMin}–${slot.repMax} reps. Hit ${slot.repMax} on every set " +
-                        "and the weight goes up ${formatKg(slot.incrementKg)} kg next time.",
+                    "Target: $sets × ${slot.repMin}–${slot.repMax} reps, " +
+                        (if (scheme.deload) "easy effort (deload week)" else "${scheme.rir} reps in reserve") +
+                        ". Rest ${ProgramGenerator.restText(slot.restSec)} between sets.",
+                    style = MaterialTheme.typography.bodySmall,
+                    fontWeight = FontWeight.SemiBold,
+                )
+                Text(
+                    "Hit ${slot.repMax} reps on every set and the weight goes up ${formatKg(slot.incrementKg)} kg next time.",
                     style = MaterialTheme.typography.bodySmall,
                 )
+                val work = ex.sets.firstOrNull()?.weight?.toDoubleOrNull()
+                if (slot.role == SlotRole.MAIN && work != null) {
+                    val warm = Progression.warmups(ex.exerciseId, work)
+                    if (warm.isNotEmpty()) {
+                        Text(
+                            "Warm-up first (not logged): " + warm.joinToString(", ") { "${formatKg(it.weightKg)} kg × ${it.reps}" },
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.primary,
+                        )
+                    }
+                }
+                Progression.suggestion(slot.copy(exerciseId = ex.exerciseId), sessions)?.note?.let {
+                    Text(it, style = MaterialTheme.typography.bodySmall)
+                }
             }
             if (last != null) Text("Last time: ${describeSets(last)}", style = MaterialTheme.typography.bodySmall)
 

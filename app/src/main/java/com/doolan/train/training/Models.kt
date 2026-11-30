@@ -25,6 +25,41 @@ enum class LiftGoal(val label: String) {
 
 enum class SlotRole { MAIN, SECONDARY, ACCESSORY }
 
+enum class Experience(val label: String, val detail: String) {
+    BEGINNER("Beginner", "Under a year of regular lifting"),
+    INTERMEDIATE("Intermediate", "1 to 3 years"),
+    ADVANCED("Advanced", "3+ years of consistent training"),
+}
+
+/** Muscle groups you can prioritise for extra weekly sets. */
+enum class MuscleGroup(val label: String, val lower: Boolean) {
+    CHEST("Chest", false),
+    BACK("Back", false),
+    SHOULDERS("Shoulders", false),
+    ARMS("Arms", false),
+    QUADS("Quads", true),
+    HAMSTRINGS_GLUTES("Hamstrings & glutes", true),
+    CALVES("Calves", true),
+}
+
+/** Movements to leave out, e.g. because of an old injury. Barbell back squat is never used. */
+enum class Avoid(val label: String) {
+    DEADLIFT("Deadlifts from the floor"),
+    OVERHEAD("Overhead pressing"),
+    BARBELL_BENCH("Barbell bench press"),
+    BENT_ROW("Bent-over rows"),
+    SPLIT_SQUAT("Lunges and split squats"),
+}
+
+/** How the programme was tailored. Older saved programmes get these defaults. */
+@Serializable
+data class ProgramOptions(
+    val experience: Experience = Experience.INTERMEDIATE,
+    val sessionMinutes: Int = 75,
+    val priority: List<MuscleGroup> = emptyList(),
+    val avoid: List<Avoid> = emptyList(),
+)
+
 /** One exercise in a programme day, with its sets, rep range and weight step. */
 @Serializable
 data class Slot(
@@ -35,6 +70,10 @@ data class Slot(
     val repMin: Int,
     val repMax: Int,
     val incrementKg: Double,
+    /** Rest between sets, in seconds. */
+    val restSec: Int = 90,
+    /** Gets extra sets because it trains a priority muscle. */
+    val priority: Boolean = false,
 )
 
 @Serializable
@@ -48,6 +87,7 @@ data class Program(
     val startDate: String,
     val weeks: Int = 8,
     val days: List<WorkoutDay>,
+    val options: ProgramOptions = ProgramOptions(),
 )
 
 @Serializable
