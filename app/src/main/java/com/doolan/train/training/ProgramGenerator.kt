@@ -371,11 +371,11 @@ object ProgramGenerator {
     /** Sets to do for [slot] in [week]: half on deload weeks, one more on build weeks for smaller exercises. */
     fun setsFor(program: Program, slot: Slot, week: Int): Int {
         val w = week(program, week)
-        return when {
-            w.deload -> max(1, ceil(slot.sets / 2.0).toInt())
-            w.extraSet && slot.role != SlotRole.MAIN -> slot.sets + 1
-            else -> slot.sets
-        }
+        if (w.deload) return max(1, ceil(slot.sets / 2.0).toInt())
+        val base = if (w.extraSet && slot.role != SlotRole.MAIN) slot.sets + 1 else slot.sets
+        // Recovery check: sore muscles get a set less, ones that barely felt it get one more.
+        val adj = groupOf(slot.exerciseId)?.let { program.setAdjust[it.name] } ?: 0
+        return (base + adj).coerceIn(1, base + 2)
     }
 
     fun isDeloadWeek(week: Int): Boolean = week == 4 || week == 8

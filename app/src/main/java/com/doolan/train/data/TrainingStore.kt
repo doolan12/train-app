@@ -72,7 +72,20 @@ class TrainingStore(context: Context) {
 
     fun saveSegments(list: List<Segment>) = write("segments.json", json.encodeToString(segmentList, list))
 
-    private val noteMap = kotlinx.serialization.builtins.MapSerializer(
+    private val measureList = ListSerializer(com.doolan.train.training.Measurement.serializer())
+
+    fun loadMeasurements(): List<com.doolan.train.training.Measurement> =
+        read("measurements.json") { json.decodeFromString(measureList, it) } ?: emptyList()
+
+    fun saveMeasurements(list: List<com.doolan.train.training.Measurement>) =
+        write("measurements.json", json.encodeToString(measureList, list))
+
+    /** Progress photos, saved as photos/2026-11-30.jpg (one per day). Not in backups: too big. */
+    fun photoDir(): File = File(dir, "photos").apply { mkdirs() }
+
+    fun photos(): List<File> = photoDir().listFiles { f -> f.name.endsWith(".jpg") }.orEmpty().sortedBy { it.name }
+
+     = kotlinx.serialization.builtins.MapSerializer(
         kotlinx.serialization.serializer<String>(),
         com.doolan.train.training.ExerciseNote.serializer(),
     )

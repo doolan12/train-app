@@ -58,6 +58,24 @@ fun BackupCard() {
         }
     }
 
+    val csvLauncher = rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument("application/zip")) { uri ->
+        if (uri == null) return@rememberLauncherForActivityResult
+        runCatching {
+            val t = TrainingStore(context)
+            val tmp = java.io.File(context.cacheDir, "export.zip")
+            com.doolan.train.data.CsvExport.exportTo(
+                tmp, t.loadSessions(), t.loadRuns(), FoodStore(context).loadEntries(), t.loadWeights(), t.loadMeasurements(),
+            ) { it.replace('_', ' ') }
+            val out = context.contentResolver.openOutputStream(uri) ?: error("no output")
+            out.use { o -> tmp.inputStream().use { it.copyTo(o) } }
+            tmp.delete()
+        }.onSuccess {
+            message = "Exported. The zip has workouts, runs, food and body spreadsheets (CSV) for Excel or Google Sheets."
+        }.onFailure {
+            message = "Couldn't export. Try a different folder."
+        }
+    }
+
     val openLauncher = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
         if (uri == null) return@rememberLauncherForActivityResult
         runCatching {
@@ -76,7 +94,7 @@ fun BackupCard() {
             Text("Backup", fontWeight = FontWeight.Bold)
             Text(
                 "Save your plans, workouts, runs, food diary and settings to one file. " +
-                    "Restore it on this phone or a new one. Your USDA key isn't included.",
+                    "Restore it on this phone or a new one. Your food keys and progress photos aren't included.",
                 style = MaterialTheme.typography.bodySmall,
             )
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -84,6 +102,9 @@ fun BackupCard() {
                 OutlinedButton(onClick = {
                     openLauncher.launch(arrayOf("application/json", "text/plain", "application/octet-stream"))
                 }) { Text("Restore") }
+            }
+            OutlinedButton(onClick = { csvLauncher.launch("forge-export-${LocalDate.now()}.zip") }) {
+                Text("Export to spreadsheet (CSV)")
             }
             message?.let { Text(it, style = MaterialTheme.typography.bodySmall) }
             TextButton(onClick = { askClear = true }) { Text("Clear logged history…") }
@@ -111,6 +132,7 @@ fun BackupCard() {
                         training.saveWeights(emptyList())
                         training.saveDraft(null)
                         FoodStore(context).saveEntries(emptyList())
+                        training.saveMeasurements(emptyList())
                     }.onSuccess {
                         context.findActivity()?.recreate() // reload every screen without the old history
                     }.onFailure { message = "Couldn't clear the history. Try again." }

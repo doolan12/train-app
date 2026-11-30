@@ -13,10 +13,10 @@ android {
         applicationId = "com.doolan.train"
         minSdk = 26 // Android 8.0
         targetSdk = 35
-        versionCode = 43
+        versionCode = 44
         // The GitHub build number (forge-N.apk), so the app can tell when a newer build is out.
         buildConfigField("int", "BUILD_NUMBER", System.getenv("GITHUB_RUN_NUMBER") ?: "0")
-        versionName = "0.23.0"
+        versionName = "0.24.0"
     }
 
     // A fixed key, so each new APK installs over the last one and keeps your data.

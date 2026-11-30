@@ -88,6 +88,8 @@ data class Program(
     val weeks: Int = 8,
     val days: List<WorkoutDay>,
     val options: ProgramOptions = ProgramOptions(),
+    /** Extra (or fewer) sets per muscle group from the recovery check, keyed by MuscleGroup name. */
+    val setAdjust: Map<String, Int> = emptyMap(),
 )
 
 @Serializable

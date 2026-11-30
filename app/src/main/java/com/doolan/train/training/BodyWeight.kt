@@ -45,3 +45,47 @@ object BodyWeight {
     /** Rounds to one decimal place, e.g. 84.26 -> 84.3 */
     fun oneDecimal(kg: Double): Double = (kg * 10).roundToInt() / 10.0
 }
+
+/** Tape measurements in cm. Any can be left blank. Body fat (%) can come from Garmin scales via Health Connect. */
+@Serializable
+data class Measurement(
+    val date: String,
+    val waistCm: Double? = null,
+    val chestCm: Double? = null,
+    val armCm: Double? = null,
+    val thighCm: Double? = null,
+    val calfCm: Double? = null,
+    val bodyFatPct: Double? = null,
+)
+
+object Measurements {
+    /** Each measurement with its label, for display and charts. */
+    val FIELDS: List<Pair<String, (Measurement) -> Double?>> = listOf(
+        "Waist" to { m -> m.waistCm },
+        "Chest" to { m -> m.chestCm },
+        "Arm" to { m -> m.armCm },
+        "Thigh" to { m -> m.thighCm },
+        "Calf" to { m -> m.calfCm },
+        "Body fat %" to { m -> m.bodyFatPct },
+    )
+
+    /** Adds or merges the entry for its date (blank fields keep the earlier value from that day). */
+    fun upsert(list: List<Measurement>, m: Measurement): List<Measurement> {
+        val old = list.firstOrNull { it.date == m.date }
+        val merged = if (old == null) m else Measurement(
+            m.date,
+            m.waistCm ?: old.waistCm, m.chestCm ?: old.chestCm, m.armCm ?: old.armCm,
+            m.thighCm ?: old.thighCm, m.calfCm ?: old.calfCm, m.bodyFatPct ?: old.bodyFatPct,
+        )
+        return (list.filter { it.date != m.date } + merged).sortedBy { it.date }
+    }
+
+    /** "Waist: 84 cm (−2 since 1/11)" style change from the first to the latest reading. */
+    fun change(list: List<Measurement>, pick: (Measurement) -> Double?): Pair<Double, Double>? {
+        val with = list.filter { pick(it) != null }
+        if (with.isEmpty()) return null
+        val first = pick(with.first())!!
+        val last = pick(with.last())!!
+        return last to (last - first)
+    }
+}

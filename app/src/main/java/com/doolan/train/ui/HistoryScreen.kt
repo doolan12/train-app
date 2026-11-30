@@ -71,6 +71,7 @@ fun HistoryScreen(store: TrainingStore, repo: ExerciseRepo?) {
 
     var showProgress by rememberSaveable { mutableStateOf(false) }
     var weights by remember { mutableStateOf(store.loadWeights()) }
+    var measures by remember { mutableStateOf(store.loadMeasurements()) }
     val context = LocalContext.current
 
     Scaffold(topBar = { TopAppBar(title = { Text("History") }) }) { padding ->
@@ -81,7 +82,16 @@ fun HistoryScreen(store: TrainingStore, repo: ExerciseRepo?) {
             if (showProgress) {
                 val food = remember { FoodStore(context).loadEntries() }
                 val targets = remember { savedTargets(ProfileStore(context), store, LocalDate.now()) }
-                ProgressContent(sessions, runs, food, targets, repo, weights) { kg ->
+                ProgressContent(
+                    sessions, runs, food, targets, repo, weights,
+                    program = remember { store.loadProgram() },
+                    measures = measures,
+                    onMeasure = { m ->
+                        val list = com.doolan.train.training.Measurements.upsert(measures, m)
+                        measures = list
+                        store.saveMeasurements(list)
+                    },
+                ) { kg ->
                     val today = LocalDate.now()
                     val list = BodyWeight.upsert(weights, today, kg)
                     weights = list

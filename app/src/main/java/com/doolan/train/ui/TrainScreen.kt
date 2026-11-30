@@ -87,6 +87,7 @@ fun TrainScreen(store: TrainingStore, profileStore: ProfileStore, repo: Exercise
     var draft by remember { mutableStateOf(store.loadDraft()) }
     var changingProgram by remember { mutableStateOf(false) }
     var notes by remember { mutableStateOf(store.loadNotes()) }
+    var recoveryFor by remember { mutableStateOf<List<com.doolan.train.training.MuscleGroup>?>(null) }
     val context = LocalContext.current
     LaunchedEffect(Unit) { RestTimer.restore(context) }
     val today = LocalDate.now()
@@ -95,6 +96,21 @@ fun TrainScreen(store: TrainingStore, profileStore: ProfileStore, repo: Exercise
     val d = draft
     val inWorkout = repo != null && p != null && d != null && !changingProgram && d.dayIndex < p.days.size
     val title = if (inWorkout) p!!.days[d!!.dayIndex].name else "Training"
+
+    recoveryFor?.let { groups ->
+        RecoveryDialog(groups) { answers ->
+            recoveryFor = null
+            val cur = program
+            if (answers.isNotEmpty() && cur != null) {
+                val np = com.doolan.train.training.Insights.applyRecovery(cur, answers)
+                program = np
+                store.saveProgram(np)
+                android.widget.Toast.makeText(
+                    context, com.doolan.train.training.Insights.recoveryNote(answers), android.widget.Toast.LENGTH_LONG,
+                ).show()
+            }
+        }
+    }
 
     Scaffold(topBar = { TopAppBar(title = { Text(title) }) }) { padding ->
         Box(
@@ -144,6 +160,10 @@ fun TrainScreen(store: TrainingStore, profileStore: ProfileStore, repo: Exercise
                         RestTimer.stop(context)
                         val s = Progression.toSession(p, d, notes.filterValues { it.timed }.keys)
                         if (s.exercises.isNotEmpty()) {
+                            // Only ask about muscles trained before, so "since last time" makes sense.
+                            val before = sessions.flatMap { com.doolan.train.training.Insights.groupsIn(it, repo) }.toSet()
+                            recoveryFor = com.doolan.train.training.Insights.groupsIn(s, repo).filter { it in before }
+                                .takeIf { it.isNotEmpty() }
                             val all = sessions + s
                             sessions = all
                             store.saveSessions(all)

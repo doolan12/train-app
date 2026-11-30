@@ -46,9 +46,15 @@ fun ProgressContent(
     targets: MacroTargets?,
     repo: ExerciseRepo?,
     weights: List<WeightLog>,
+    program: com.doolan.train.training.Program? = null,
+    measures: List<com.doolan.train.training.Measurement> = emptyList(),
+    onMeasure: (com.doolan.train.training.Measurement) -> Unit = {},
     onLogWeight: (Double) -> Unit,
 ) {
     val today = LocalDate.now()
+    val insights = com.doolan.train.training.Insights
+    val thisWeek = insights.weekStart(today)
+    val planned = program?.daysPerWeek ?: 0
     Column(
         Modifier
             .fillMaxSize()
@@ -56,6 +62,13 @@ fun ProgressContent(
             .padding(16.dp),
         verticalArrangement = Arrangement.spacedBy(12.dp),
     ) {
+        // ---- Weekly report ----
+        SectionTitle("Weekly report")
+        WeekReportCard(insights.report(thisWeek, sessions, planned, runs, food, weights), repo, "This week")
+        WeekReportCard(insights.report(thisWeek.minusWeeks(1), sessions, planned, runs, food, weights), repo, "Last week")
+        MuscleSetsCard(insights.weeklySets(sessions, thisWeek, repo, program?.options?.priority.orEmpty().toSet()))
+        BalanceCard(insights.balance(sessions, today, repo))
+
         // ---- Bodyweight ----
         SectionTitle("Bodyweight")
         var kg by rememberSaveable { mutableStateOf("") }
@@ -100,6 +113,8 @@ fun ProgressContent(
             )
             LineChart(BodyWeight.series(weights, today), { "${formatKg(BodyWeight.oneDecimal(it))} kg" })
         }
+
+        BodySection(measures, onMeasure)
 
         // ---- Lifts ----
         SectionTitle("Lifts")
