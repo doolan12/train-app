@@ -42,13 +42,22 @@ import androidx.compose.ui.unit.dp
 import com.doolan.train.data.TrainingStore
 import com.doolan.train.training.PlannedRun
 import com.doolan.train.training.RunLog
+import com.doolan.train.training.RunPaces
 import com.doolan.train.training.RunPlanner
+import com.doolan.train.training.RunType
 import com.doolan.train.training.RunProgram
 import com.doolan.train.training.RunTarget
 import com.doolan.train.training.formatDuration
 import com.doolan.train.training.formatKm
 import com.doolan.train.training.formatPace
+import androidx.compose.material3.DatePicker
+import androidx.compose.material3.DatePickerDialog
+import androidx.compose.material3.SelectableDates
+import androidx.compose.material3.rememberDatePickerState
+import java.time.Instant
 import java.time.LocalDate
+import java.time.ZoneOffset
+import java.time.format.DateTimeFormatter
 
 @Composable
 fun RunScreen(store: TrainingStore) {
@@ -73,10 +82,16 @@ fun RunScreen(store: TrainingStore) {
             if (p == null || changing) {
                 RunSetup(
                     defaultTarget = p?.target ?: RunTarget.FIVE_K,
+                    defaultFitness = p?.fitnessKm?.let { k -> p.fitnessSec?.let { k to it } },
                     canCancel = p != null,
                     onCancel = { changing = false },
-                    onCreate = { target, km ->
-                        val np = RunPlanner.generate(target, km, today)
+                    onCreate = { target, km, raceDate, fitness ->
+                        val np = RunPlanner.generate(
+                            target, km, today, p?.runsPerWeek ?: 3,
+                            raceDate = raceDate,
+                            fitnessKm = fitness?.first,
+                            fitnessSec = fitness?.second,
+                        )
                         store.saveRunProgram(np)
                         plan = np
                         changing = false
@@ -91,6 +106,17 @@ fun RunScreen(store: TrainingStore) {
                         val all = runs + log
                         runs = all
                         store.saveRuns(all)
+                        // A time trial or race is the best guide to your fitness, so paces follow it.
+                        if (log.type == RunType.TIME_TRIAL || log.type == RunType.RACE) {
+                            val np = p.copy(fitnessKm = log.distanceKm, fitnessSec = log.durationSec)
+                            store.saveRunProgram(np)
+                            plan = np
+                        }
+                    },
+                    onSetFitness = { km, sec ->
+                        val np = p.copy(fitnessKm = km, fitnessSec = sec)
+                        store.saveRunProgram(np)
+                        plan = np
                     },
                     onDeleteLog = { log ->
                         val all = runs - log
@@ -102,7 +128,10 @@ fun RunScreen(store: TrainingStore) {
                     onNewBlock = {
                         // Start the next block from week 7's distance, so the 10% rule still holds.
                         val from = p.weeks.getOrNull(6)?.totalKm ?: p.startWeeklyKm
-                        val np = RunPlanner.generate(p.target, from, today, p.runsPerWeek)
+                        val np = RunPlanner.generate(
+                            p.target, from, today, p.runsPerWeek,
+                            fitnessKm = p.fitnessKm, fitnessSec = p.fitnessSec,
+                        )
                         store.saveRunProgram(np)
                         plan = np
                     },
@@ -115,13 +144,18 @@ fun RunScreen(store: TrainingStore) {
 @Composable
 private fun RunSetup(
     defaultTarget: RunTarget,
+    defaultFitness: Pair<Double, Int>?,
     canCancel: Boolean,
     onCancel: () -> Unit,
-    onCreate: (RunTarget, Double) -> Unit,
+    onCreate: (RunTarget, Double, LocalDate?, Pair<Double, Int>?) -> Unit,
 ) {
     var target by rememberSaveable { mutableStateOf(defaultTarget) }
     var km by rememberSaveable { mutableStateOf("") }
+    var raceDate by rememberSaveable { mutableStateOf<String?>(null) }
+    var pickingDate by remember { mutableStateOf(false) }
+    var fitness by remember { mutableStateOf(defaultFitness) }
     val weekly = km.toDoubleOrNull() ?: 0.0
+    val today = LocalDate.now()
 
     Column(
         Modifier
@@ -131,7 +165,7 @@ private fun RunSetup(
             .padding(16.dp),
         verticalArrangement = Arrangement.spacedBy(12.dp),
     ) {
-        Text("Build an 8-week running plan", style = MaterialTheme.typography.titleLarge)
+        Text("Build a running plan", style = MaterialTheme.typography.titleLarge)
 
         SectionTitle("Target")
         ChipRow(RunTarget.entries.map { it.label }, target.ordinal) { target = RunTarget.entries[it] }
@@ -156,7 +190,33 @@ private fun RunSetup(
         )
         longTargetWarning(target, weekly)?.let { WarningText(it) }
 
-        Button(onClick = { onCreate(target, weekly) }, modifier = Modifier.fillMaxWidth()) {
+        if (target.raceKm != null) {
+            SectionTitle("Race date (optional)")
+            val date = raceDate?.let(LocalDate::parse)
+            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                OutlinedButton(onClick = { pickingDate = true }) {
+                    Text(date?.format(DateTimeFormatter.ofPattern("EEE d MMM yyyy")) ?: "Pick a date")
+                }
+                if (date != null) TextButton(onClick = { raceDate = null }) { Text("Clear") }
+            }
+            Text(
+                if (date == null) {
+                    "With a race date, the plan counts down to race day: it builds, then eases off before the race " +
+                        "(a taper) so you're fresh. Without one, you get 8-week blocks."
+                } else {
+                    val weeks = RunPlanner.weeksToRace(today, date)
+                    "$weeks-week plan, with the last ${RunPlanner.taperFractions(target).size.coerceAtMost(weeks - 1)} " +
+                        "easing off before race day." +
+                        if (weeks > RunPlanner.MAX_WEEKS) " (Over ${RunPlanner.MAX_WEEKS} weeks away, so it starts with the first ${RunPlanner.MAX_WEEKS}.)" else ""
+                },
+                style = MaterialTheme.typography.bodySmall,
+            )
+        }
+
+        SectionTitle("Recent race or time trial (optional)")
+        FitnessFields(fitness) { fitness = it }
+
+        Button(onClick = { onCreate(target, weekly, raceDate?.let(LocalDate::parse), fitness) }, modifier = Modifier.fillMaxWidth()) {
             Text("Create running plan")
         }
         if (canCancel) {
@@ -164,6 +224,72 @@ private fun RunSetup(
             Text("Runs you've already logged are kept.", style = MaterialTheme.typography.bodySmall)
         }
     }
+
+    if (pickingDate) {
+        val startOfToday = today.atStartOfDay(ZoneOffset.UTC).toInstant().toEpochMilli()
+        val state = rememberDatePickerState(
+            selectableDates = object : SelectableDates {
+                override fun isSelectableDate(utcTimeMillis: Long) = utcTimeMillis >= startOfToday + 7 * 86_400_000L
+            },
+        )
+        DatePickerDialog(
+            onDismissRequest = { pickingDate = false },
+            confirmButton = {
+                TextButton(onClick = {
+                    state.selectedDateMillis?.let {
+                        raceDate = Instant.ofEpochMilli(it).atZone(ZoneOffset.UTC).toLocalDate().toString()
+                    }
+                    pickingDate = false
+                }) { Text("OK") }
+            },
+            dismissButton = { TextButton(onClick = { pickingDate = false }) { Text("Cancel") } },
+        ) { DatePicker(state) }
+    }
+}
+
+private val FITNESS_DISTANCES = listOf("5K" to 5.0, "10K" to 10.0, "Half" to 21.1, "Marathon" to 42.2)
+
+/** "25:30" or "1:52:10" → seconds. */
+internal fun parseRaceTime(text: String): Int? {
+    val parts = text.trim().split(":").map { it.toIntOrNull() ?: return null }
+    val sec = when (parts.size) {
+        2 -> parts[0] * 60 + parts[1]
+        3 -> parts[0] * 3600 + parts[1] * 60 + parts[2]
+        else -> return null
+    }
+    return if (parts.drop(1).all { it in 0..59 } && sec > 0) sec else null
+}
+
+/** Pick a race distance and type its time. Calls [onChange] with (km, seconds), or null when incomplete. */
+@Composable
+private fun FitnessFields(current: Pair<Double, Int>?, onChange: (Pair<Double, Int>?) -> Unit) {
+    var distance by remember { mutableStateOf(FITNESS_DISTANCES.indexOfFirst { it.second == current?.first }.coerceAtLeast(0)) }
+    var time by remember { mutableStateOf(current?.second?.let(::formatDuration) ?: "") }
+    fun update() {
+        onChange(parseRaceTime(time)?.let { FITNESS_DISTANCES[distance].second to it })
+    }
+    ChipRow(FITNESS_DISTANCES.map { it.first }, distance) {
+        distance = it
+        update()
+    }
+    OutlinedTextField(
+        value = time,
+        onValueChange = { input ->
+            time = input.filter { it.isDigit() || it == ':' }.take(8)
+            update()
+        },
+        label = { Text("Your time") },
+        placeholder = { Text("e.g. 26:40 or 1:58:00") },
+        singleLine = true,
+        isError = time.isNotBlank() && parseRaceTime(time) == null,
+        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
+        modifier = Modifier.fillMaxWidth(),
+    )
+    Text(
+        "Used to give every run a pace range. A recent all-out effort works best (within the last couple of months). " +
+            "Leave blank and runs go by feel; your week-8 time trial fills it in later.",
+        style = MaterialTheme.typography.bodySmall,
+    )
 }
 
 internal fun runTargetNote(target: RunTarget): String = when {
@@ -193,11 +319,13 @@ private fun RunHome(
     runs: List<RunLog>,
     today: LocalDate,
     onLog: (RunLog) -> Unit,
+    onSetFitness: (Double, Int) -> Unit,
     onDeleteLog: (RunLog) -> Unit,
     onChange: () -> Unit,
     onMap: (PlannedRun) -> Unit,
     onNewBlock: () -> Unit,
 ) {
+    var editingFitness by remember { mutableStateOf(false) }
     val current = RunPlanner.weekNumber(plan, today)
     val finished = current > plan.weeks.size
     var shown by rememberSaveable(current) { mutableIntStateOf(current.coerceIn(1, plan.weeks.size)) }
@@ -213,7 +341,53 @@ private fun RunHome(
         item {
             Column {
                 Text("${plan.target.label} plan · ${plan.runsPerWeek} runs a week", style = MaterialTheme.typography.titleMedium)
-                Text(if (finished) "8-week block finished" else "Week $current of ${plan.weeks.size}")
+                Text(
+                    when {
+                        finished && plan.raceDate != null -> "Race plan finished"
+                        finished -> "${plan.weeks.size}-week block finished"
+                        else -> "Week $current of ${plan.weeks.size}"
+                    },
+                )
+                plan.raceDate?.let { d ->
+                    val days = java.time.temporal.ChronoUnit.DAYS.between(today, LocalDate.parse(d))
+                    Text(
+                        "Race day: " + LocalDate.parse(d).format(DateTimeFormatter.ofPattern("EEE d MMM")) +
+                            when {
+                                days > 1 -> " · $days days to go"
+                                days == 1L -> " · tomorrow!"
+                                days == 0L -> " · today! Good luck."
+                                else -> ""
+                            },
+                        fontWeight = FontWeight.SemiBold,
+                        color = MaterialTheme.colorScheme.tertiary,
+                    )
+                }
+                RunPlanner.readinessWarning(plan)?.let { WarningText(it) }
+            }
+        }
+        item {
+            val km = plan.fitnessKm
+            val sec = plan.fitnessSec
+            Card(Modifier.fillMaxWidth()) {
+                Column(Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                    if (km != null && sec != null) {
+                        Text("Your paces", fontWeight = FontWeight.Bold)
+                        Text(
+                            "Based on ${formatKm(km)} km in ${formatDuration(sec)}. " +
+                                (RunPaces.predictionText(plan.target, km, sec)?.let { "$it." } ?: ""),
+                            style = MaterialTheme.typography.bodySmall,
+                        )
+                        TextButton(onClick = { editingFitness = true }) { Text("Update from a new race or time trial") }
+                    } else {
+                        Text("Get pace targets", fontWeight = FontWeight.Bold)
+                        Text(
+                            "Add a recent race or time trial and every run gets a pace range, so easy runs stay easy " +
+                                "and hard sessions hit the right speed.",
+                            style = MaterialTheme.typography.bodySmall,
+                        )
+                        TextButton(onClick = { editingFitness = true }) { Text("Add a recent time") }
+                    }
+                }
             }
         }
         if (finished) {
@@ -234,6 +408,11 @@ private fun RunHome(
                     "Planned ${formatKm(week.totalKm)} km · Done ${formatKm(doneKm)} km",
                     fontWeight = FontWeight.SemiBold,
                 )
+                Text(
+                    "About ${(RunPlanner.easyShare(week) * 100).toInt()}% easy running this week (coaches aim for around 80%).",
+                    style = MaterialTheme.typography.labelSmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
             }
         }
         itemsIndexed(week.runs) { i, run ->
@@ -241,6 +420,11 @@ private fun RunHome(
             RunCard(
                 number = i + 1,
                 run = run,
+                pace = if (plan.fitnessKm != null && plan.fitnessSec != null) {
+                    RunPaces.text(run.type, plan.target, plan.fitnessKm, plan.fitnessSec)
+                } else {
+                    null
+                },
                 log = log,
                 onLog = { logging = i },
                 onMap = { onMap(run) },
@@ -250,6 +434,22 @@ private fun RunHome(
         item {
             OutlinedButton(onClick = onChange, modifier = Modifier.fillMaxWidth()) { Text("Change running plan") }
         }
+    }
+
+    if (editingFitness) {
+        var value by remember { mutableStateOf(plan.fitnessKm?.let { k -> plan.fitnessSec?.let { k to it } }) }
+        AlertDialog(
+            onDismissRequest = { editingFitness = false },
+            title = { Text("Recent race or time trial") },
+            text = { Column(verticalArrangement = Arrangement.spacedBy(8.dp)) { FitnessFields(value) { value = it } } },
+            confirmButton = {
+                TextButton(enabled = value != null, onClick = {
+                    value?.let { onSetFitness(it.first, it.second) }
+                    editingFitness = false
+                }) { Text("Save") }
+            },
+            dismissButton = { TextButton(onClick = { editingFitness = false }) { Text("Cancel") } },
+        )
     }
 
     logging?.let { i ->
@@ -266,7 +466,15 @@ private fun RunHome(
 }
 
 @Composable
-private fun RunCard(number: Int, run: PlannedRun, log: RunLog?, onLog: () -> Unit, onMap: () -> Unit, onDelete: () -> Unit) {
+private fun RunCard(
+    number: Int,
+    run: PlannedRun,
+    pace: String?,
+    log: RunLog?,
+    onLog: () -> Unit,
+    onMap: () -> Unit,
+    onDelete: () -> Unit,
+) {
     Card(Modifier.fillMaxWidth()) {
         Column(Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
             Row(verticalAlignment = Alignment.CenterVertically) {
@@ -277,6 +485,9 @@ private fun RunCard(number: Int, run: PlannedRun, log: RunLog?, onLog: () -> Uni
                     modifier = Modifier.weight(1f),
                 )
                 Text("${formatKm(run.distanceKm)} km", fontWeight = FontWeight.Bold)
+            }
+            pace?.let {
+                Text(it, fontWeight = FontWeight.SemiBold, color = MaterialTheme.colorScheme.tertiary)
             }
             Text(run.description, style = MaterialTheme.typography.bodySmall)
             if (log != null) {

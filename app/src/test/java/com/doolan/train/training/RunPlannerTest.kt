@@ -2,6 +2,8 @@ package com.doolan.train.training
 
 import kotlinx.serialization.json.Json
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertNotNull
+import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
 import java.time.LocalDate
@@ -130,5 +132,77 @@ class RunPlannerTest {
         assertEquals("1:02:05", formatDuration(3725))
         assertEquals("3.3", formatKm(3.25 + 0.0001))
         assertEquals("5", formatKm(5.0))
+    }
+
+    @Test
+    fun racePlanCountsDownAndTapers() {
+        val race = start.plusWeeks(11) // race in week 12
+        val plan = RunPlanner.generate(RunTarget.HALF, 20.0, start, 3, raceDate = race)
+        assertEquals(12, plan.weeks.size)
+        assertEquals(race.toString(), plan.raceDate)
+        val last = plan.weeks.last()
+        assertEquals(RunType.RACE, last.runs.last().type)
+        assertEquals(21.1, last.runs.last().distanceKm, 0.0)
+        val peak = plan.weeks.dropLast(2).maxOf { it.totalKm }
+        assertTrue("taper week is lighter", plan.weeks[10].totalKm < peak)
+        assertTrue(plan.weeks[10].note.contains("Taper"))
+        // Still no week more than 10% above the biggest before it, until the taper.
+        var biggest = plan.weeks[0].totalKm
+        plan.weeks.drop(1).dropLast(2).forEach {
+            assertTrue(it.totalKm <= biggest * RunPlanner.MAX_WEEKLY_RISE + 1e-9)
+            biggest = maxOf(biggest, it.totalKm)
+        }
+    }
+
+    @Test
+    fun raceTooSoonStillWorks() {
+        val plan = RunPlanner.generate(RunTarget.MARATHON, 30.0, start, 3, raceDate = start.plusWeeks(2))
+        assertEquals(3, plan.weeks.size)
+        assertEquals(RunType.RACE, plan.weeks.last().runs.last().type)
+        assertNotNull(RunPlanner.readinessWarning(plan))
+    }
+
+    @Test
+    fun generalFitnessIgnoresRaceDate() {
+        val plan = RunPlanner.generate(RunTarget.GENERAL, 8.0, start, 3, raceDate = start.plusWeeks(12))
+        assertEquals(8, plan.weeks.size)
+        assertNull(plan.raceDate)
+    }
+
+    @Test
+    fun qualityRotatesAndMostRunningIsEasy() {
+        val plan = RunPlanner.generate(RunTarget.TEN_K, 25.0, start)
+        val types = plan.weeks.take(3).map { it.runs[1].type }
+        assertEquals(listOf(RunType.TEMPO, RunType.INTERVALS, RunType.HILLS), types)
+        plan.weeks.dropLast(1).forEach { w ->
+            assertTrue("week ${w.week}: ${RunPlanner.easyShare(w)}", RunPlanner.easyShare(w) >= 0.7)
+        }
+        assertTrue(plan.weeks[1].runs[0].description.contains("strides"))
+    }
+
+    @Test
+    fun pacesComeFromARecentRace() {
+        // 25:00 5K = 5:00 /km.
+        val easy = RunPaces.range(RunType.EASY, RunTarget.FIVE_K, 5.0, 1500)!!
+        assertEquals(375, easy.first)
+        assertEquals(420, easy.second)
+        val tempo = RunPaces.range(RunType.TEMPO, RunTarget.FIVE_K, 5.0, 1500)!!
+        assertTrue(tempo.first in 315..320)
+        assertEquals("Pace: 6:15–7:00 /km", RunPaces.text(RunType.EASY, RunTarget.FIVE_K, 5.0, 1500))
+        assertNull(RunPaces.range(RunType.HILLS, RunTarget.FIVE_K, 5.0, 1500))
+        // Riegel: a 25:00 5K predicts about 52:07 for 10K.
+        assertEquals(3127.0, RunPaces.predictSec(5.0, 1500, 10.0), 5.0)
+        assertTrue(RunPaces.predictionText(RunTarget.TEN_K, 5.0, 1500)!!.contains("52:"))
+    }
+
+    @Test
+    fun oldPlansWithoutPacesStillLoad() {
+        val json = Json { ignoreUnknownKeys = true }
+        val old = """{"target":"FIVE_K","startWeeklyKm":0.0,"startDate":"2026-11-29","weeks":[
+            {"week":1,"totalKm":6.0,"note":"n","runs":[{"type":"EASY","distanceKm":6.0,"description":"d"}]}]}"""
+        val p = json.decodeFromString(RunProgram.serializer(), old)
+        assertNull(p.fitnessKm)
+        assertNull(p.raceDate)
+        assertEquals(0.0, p.weeks[0].runs[0].hardKm, 0.0)
     }
 }

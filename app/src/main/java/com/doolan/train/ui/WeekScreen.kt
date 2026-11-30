@@ -116,7 +116,7 @@ fun WeekScreen(store: TrainingStore, profileStore: ProfileStore, onOpenTab: (Int
                     defaultLiftDays = program?.daysPerWeek ?: profileStore.loadProfile()?.trainingDays ?: 3,
                     canCancel = w != null,
                     onCancel = { planning = false },
-                    onCreate = { liftGoal, liftDays, runTarget, km, available ->
+                    onCreate = { liftGoal, liftDays, runTarget, km, available, sport ->
                         val fit = WeekPlanner.fit(liftGoal != null, liftDays, runTarget != null, available.size)
                         if (fit.error == null) {
                             var newProgram = program
@@ -127,7 +127,14 @@ fun WeekScreen(store: TrainingStore, profileStore: ProfileStore, onOpenTab: (Int
                                 store.saveDraft(null)
                             }
                             if (runTarget != null) {
-                                newRunPlan = RunPlanner.generate(runTarget, km, today, fit.runsPerWeek)
+                                // Keep the race date and paces if the target hasn't changed.
+                                val same = runPlan?.takeIf { it.target == runTarget }
+                                newRunPlan = RunPlanner.generate(
+                                    runTarget, km, today, fit.runsPerWeek,
+                                    raceDate = same?.raceDate?.let(LocalDate::parse)?.takeIf { it > today },
+                                    fitnessKm = runPlan?.fitnessKm,
+                                    fitnessSec = runPlan?.fitnessSec,
+                                )
                                 store.saveRunProgram(newRunPlan)
                             }
                             val legs = if (liftGoal != null) ProgramGenerator.legDays(fit.liftDays) else emptyList()
@@ -137,6 +144,7 @@ fun WeekScreen(store: TrainingStore, profileStore: ProfileStore, onOpenTab: (Int
                                 legDays = legs,
                                 liftStartDate = if (liftGoal != null) newProgram?.startDate else null,
                                 runStartDate = if (runTarget != null) newRunPlan?.startDate else null,
+                                sportDays = sport,
                             )
                             store.saveWeekPlan(plan)
                             program = newProgram
@@ -170,7 +178,7 @@ private fun WeekSetup(
     defaultLiftDays: Int,
     canCancel: Boolean,
     onCancel: () -> Unit,
-    onCreate: (LiftGoal?, Int, RunTarget?, Double, Set<Int>) -> Unit,
+    onCreate: (LiftGoal?, Int, RunTarget?, Double, Set<Int>, Set<Int>) -> Unit,
 ) {
     val liftOptions = LiftGoal.entries.map { it.label } + "No weights"
     val runOptions = RunTarget.entries.map { it.label } + "No running"
@@ -192,6 +200,7 @@ private fun WeekSetup(
     var available by remember {
         mutableStateOf(existing?.days?.filter { it.available }?.map { it.dayOfWeek - 1 }?.toSet() ?: (0..6).toSet())
     }
+    var sport by remember { mutableStateOf(existing?.sportDays?.map { it - 1 }?.toSet() ?: emptySet()) }
 
     val liftGoal = LiftGoal.entries.getOrNull(liftChoice)
     val runTarget = RunTarget.entries.getOrNull(runChoice)
@@ -200,7 +209,7 @@ private fun WeekSetup(
     val fitError = fit.error
     val preview: List<SessionKind?>? = if (fitError == null) {
         val legs = if (liftGoal != null) ProgramGenerator.legDays(fit.liftDays) else emptyList()
-        WeekPlanner.layout(available.toList(), fit.liftDays, fit.runsPerWeek, legs)
+        WeekPlanner.layout(available.toList(), fit.liftDays, fit.runsPerWeek, legs, sport)
     } else {
         null
     }
@@ -242,7 +251,7 @@ private fun WeekSetup(
         }
 
         SectionTitle("Days you can train")
-        Text("Untick days you can't train, like soccer nights.", style = MaterialTheme.typography.bodySmall)
+        Text("Untick days you can't fit a session in.", style = MaterialTheme.typography.bodySmall)
         Row(
             modifier = Modifier.horizontalScroll(rememberScrollState()),
             horizontalArrangement = Arrangement.spacedBy(6.dp),
@@ -251,6 +260,25 @@ private fun WeekSetup(
                 FilterChip(
                     selected = d in available,
                     onClick = { available = if (d in available) available - d else available + d },
+                    label = { Text(name) },
+                )
+            }
+        }
+
+        SectionTitle("Soccer or other sport (optional)")
+        Text(
+            "Days you play sport. They count as hard days, so hard runs and leg workouts are kept off them " +
+                "and the days either side where possible.",
+            style = MaterialTheme.typography.bodySmall,
+        )
+        Row(
+            modifier = Modifier.horizontalScroll(rememberScrollState()),
+            horizontalArrangement = Arrangement.spacedBy(6.dp),
+        ) {
+            SHORT_DAYS.forEachIndexed { d, name ->
+                FilterChip(
+                    selected = d in sport,
+                    onClick = { sport = if (d in sport) sport - d else sport + d },
                     label = { Text(name) },
                 )
             }
@@ -271,7 +299,7 @@ private fun WeekSetup(
                                     kind != null -> kind.label
                                     d in available -> "Rest"
                                     else -> "Not training"
-                                },
+                                } + if (d in sport) " + sport" else "",
                             )
                         }
                     }
@@ -285,7 +313,7 @@ private fun WeekSetup(
             style = MaterialTheme.typography.bodySmall,
         )
         Button(
-            onClick = { onCreate(liftGoal, liftDays, runTarget, weekly, available) },
+            onClick = { onCreate(liftGoal, liftDays, runTarget, weekly, available, sport) },
             enabled = fitError == null,
             modifier = Modifier.fillMaxWidth(),
         ) { Text("Create my week") }
@@ -322,7 +350,16 @@ private fun WeekHome(
         val date = monday.plusDays((day.dayOfWeek - 1).toLong()).toString()
         val kind = day.kind
         return when (kind) {
-            null -> DayView(if (day.available) "Rest" else "Not training", null, false, null)
+            null -> DayView(
+                when {
+                    day.dayOfWeek in week.sportDays -> "Sport"
+                    day.available -> "Rest"
+                    else -> "Not training"
+                },
+                if (day.dayOfWeek in week.sportDays) "Counts as a hard day for your legs" else null,
+                false,
+                null,
+            )
             SessionKind.LIFT -> {
                 val days = program?.days.orEmpty()
                 val name = if (days.isEmpty()) null else days[(day.liftOrder ?: 0) % days.size].name

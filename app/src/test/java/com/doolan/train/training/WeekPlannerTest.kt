@@ -98,4 +98,19 @@ class WeekPlannerTest {
         val runsOnly = WeekPlanner.layout((0..6).toList(), 0, 3, emptyList())
         assertEquals(3, runsOnly.count { it != null })
     }
+
+    @Test
+    fun soccerDaysKeepHardRunsAndLegDaysAway() {
+        // Soccer Monday and Thursday (indexes 0 and 3), training any day.
+        val sport = setOf(0, 3)
+        val week = WeekPlanner.layout((0..6).toList(), 3, 3, listOf(true, false, true), sport)
+        fun hard(k: SessionKind?) = k == SessionKind.QUALITY_RUN || k == SessionKind.LONG_RUN
+        sport.forEach { d ->
+            assertFalse("hard run on sport day $d: $week", hard(week[d]))
+            assertFalse("hard run the day after sport $d: $week", hard(week[(d + 1) % 7]))
+        }
+        val plan = WeekPlanner.build((0..6).toSet(), WeekPlanner.fit(true, 3, true, 7), listOf(true, false, true), null, null, sport)
+        assertEquals(listOf(1, 4), plan.sportDays)
+        assertTrue(plan.notes.any { it.contains("Sport days") })
+    }
 }

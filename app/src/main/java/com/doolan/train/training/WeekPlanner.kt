@@ -30,6 +30,8 @@ data class WeekPlan(
     /** ISO dates of the plans this week was built with, to spot later changes. */
     val liftStartDate: String? = null,
     val runStartDate: String? = null,
+    /** Days you play sport (e.g. soccer), 1 = Monday … 7 = Sunday. Treated as hard days. */
+    val sportDays: List<Int> = emptyList(),
 )
 
 /** How many sessions fit, and what had to be dropped. */
@@ -84,7 +86,13 @@ object WeekPlanner {
      * @param legDays for each lift in order, whether it trains legs
      * @return 7 entries, Monday to Sunday; null = rest
      */
-    fun layout(available: List<Int>, liftDays: Int, runsPerWeek: Int, legDays: List<Boolean>): List<SessionKind?> {
+    fun layout(
+        available: List<Int>,
+        liftDays: Int,
+        runsPerWeek: Int,
+        legDays: List<Boolean>,
+        sport: Set<Int> = emptySet(),
+    ): List<SessionKind?> {
         val days = available.distinct().sorted()
         val sessions = List(liftDays) { SessionKind.LIFT } + runKinds(runsPerWeek)
         require(sessions.size <= days.size) { "More sessions than days" }
@@ -95,7 +103,7 @@ object WeekPlanner {
         distinctPermutations(pool) { perm ->
             val week = MutableList<SessionKind?>(7) { null }
             days.forEachIndexed { i, d -> week[d] = perm[i] }
-            val s = score(week, legDays)
+            val s = score(week, legDays, sport)
             if (s < bestScore) {
                 bestScore = s
                 best = week.toList()
@@ -104,8 +112,11 @@ object WeekPlanner {
         return best ?: List(7) { null }
     }
 
-    /** Lower is better. */
-    fun score(week: List<SessionKind?>, legDays: List<Boolean>): Int {
+    /**
+     * Lower is better. [sport] holds day indexes (0 = Monday) with soccer or other sport, which counts
+     * as a hard session for the legs: no hard runs or leg days on it, and ideally not the day either side.
+     */
+    fun score(week: List<SessionKind?>, legDays: List<Boolean>, sport: Set<Int> = emptySet()): Int {
         val legs = BooleanArray(7)
         var liftCount = 0
         week.forEachIndexed { d, k ->
@@ -126,6 +137,18 @@ object WeekPlanner {
             if (hard(a) && hard(b)) s += 6 // back-to-back hard runs
             if (a == SessionKind.LONG_RUN && d < 5) s += 2 // long run best at the weekend
         }
+        for (d in sport) {
+            val k = week[d]
+            val before = week[(d + 6) % 7]
+            val after = week[(d + 1) % 7]
+            if (hard(k)) s += 20 // hard run on top of a match
+            if (k == SessionKind.LIFT) s += if (legs[d]) 8 else 1 // legs are busy at sport; upper body is fine
+            if (k == SessionKind.EASY_RUN) s += 3
+            if (hard(before)) s += 5 // tired legs going into sport
+            if (before == SessionKind.LIFT && legs[(d + 6) % 7]) s += 4
+            if (hard(after)) s += 6 // still recovering from sport
+            if (after == SessionKind.LIFT && legs[(d + 1) % 7]) s += 3
+        }
         return s
     }
 
@@ -135,8 +158,9 @@ object WeekPlanner {
         legDays: List<Boolean>,
         liftStartDate: String?,
         runStartDate: String?,
+        sportDays: Set<Int> = emptySet(),
     ): WeekPlan {
-        val week = layout(available.toList(), fit.liftDays, fit.runsPerWeek, legDays)
+        val week = layout(available.toList(), fit.liftDays, fit.runsPerWeek, legDays, sportDays)
         val runOrder = runKinds(fit.runsPerWeek)
         var liftOrder = 0
         val days = (0 until 7).map { d ->
@@ -149,7 +173,14 @@ object WeekPlanner {
                 runIndex = k?.let { runOrder.indexOf(it) }?.takeIf { it >= 0 },
             )
         }
-        return WeekPlan(days, fit.liftDays, fit.runsPerWeek, fit.notes, liftStartDate, runStartDate)
+        val notes = fit.notes + if (sportDays.isEmpty()) emptyList() else listOf(
+            "Sport days count as hard days: hard runs and leg workouts are kept off them, and off the days " +
+                "either side where possible.",
+        )
+        return WeekPlan(
+            days, fit.liftDays, fit.runsPerWeek, notes, liftStartDate, runStartDate,
+            sportDays = sportDays.map { it + 1 }.sorted(),
+        )
     }
 
     /** Calls [visit] once for each distinct ordering of [items]. */

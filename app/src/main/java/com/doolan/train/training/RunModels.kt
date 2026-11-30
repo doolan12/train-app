@@ -20,10 +20,18 @@ enum class RunType(val label: String) {
     LONG("Long run"),
     RECOVERY("Recovery run"),
     TIME_TRIAL("Time trial"),
+    HILLS("Hill repeats"),
+    RACE("Race day"),
 }
 
 @Serializable
-data class PlannedRun(val type: RunType, val distanceKm: Double, val description: String)
+data class PlannedRun(
+    val type: RunType,
+    val distanceKm: Double,
+    val description: String,
+    /** Roughly how much of the run is hard running, for the 80/20 easy share. */
+    val hardKm: Double = 0.0,
+)
 
 @Serializable
 data class RunWeek(val week: Int, val totalKm: Double, val note: String, val runs: List<PlannedRun>)
@@ -36,6 +44,11 @@ data class RunProgram(
     val startDate: String,
     val weeks: List<RunWeek>,
     val runsPerWeek: Int = 3,
+    /** A recent race or time trial, used to set paces. */
+    val fitnessKm: Double? = null,
+    val fitnessSec: Int? = null,
+    /** ISO date of the race the plan counts down to, if any. */
+    val raceDate: String? = null,
 )
 
 @Serializable
