@@ -3,6 +3,13 @@
 package com.doolan.train.ui
 
 import androidx.compose.foundation.clickable
+import androidx.compose.material.icons.automirrored.filled.ArrowBack
+import androidx.compose.material.icons.filled.Clear
+import androidx.compose.material.icons.filled.Search
+import androidx.compose.material3.CardDefaults
+import androidx.compose.material3.TextField
+import androidx.compose.material3.TextFieldDefaults
+import androidx.compose.ui.focus.focusRequester
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.height
@@ -496,7 +503,7 @@ private fun AddFoodScreen(
                     (f == null || f.isFailure) && u.isFailure && o.isFailure && au.isEmpty() ->
                         "No Australian match, and the online databases couldn't be reached. Check your internet."
                     u.isFailure && (u.exceptionOrNull() as? FoodApiException)?.code.let { it == 403 || it == 429 } ->
-                        "USDA search limit reached for now. Add your own free key (below) for more searches."
+                        "USDA search limit reached for now. Add your fatsecret keys or a USDA key in Settings (⚙ on the Week screen)."
                     results.isNullOrEmpty() -> "No matches. Try fewer words, or enter it manually."
                     else -> null
                 }
@@ -527,11 +534,21 @@ private fun AddFoodScreen(
             .addOnFailureListener { message = "The scanner couldn't start: ${it.message ?: "unknown error"}" }
     }
 
+    val searchFocus = remember { androidx.compose.ui.focus.FocusRequester() }
     Scaffold(
         topBar = {
             TopAppBar(
-                title = { Text("Add to ${meal.label}") },
-                navigationIcon = { TextButton(onClick = onBack) { Text("‹ Back") } },
+                title = {
+                    Column {
+                        Text(meal.label, fontWeight = FontWeight.SemiBold)
+                        Text("Add food", style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    }
+                },
+                navigationIcon = {
+                    IconButton(onClick = onBack) {
+                        Icon(androidx.compose.material.icons.Icons.AutoMirrored.Filled.ArrowBack, contentDescription = "Back")
+                    }
+                },
             )
         },
     ) { padding ->
@@ -539,83 +556,101 @@ private fun AddFoodScreen(
             Modifier
                 .fillMaxSize()
                 .padding(padding)
-                .imePadding()
-                .padding(horizontal = 16.dp),
-            verticalArrangement = Arrangement.spacedBy(8.dp),
+                .imePadding(),
         ) {
-            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                OutlinedTextField(
-                    value = query,
-                    onValueChange = { query = it },
-                    placeholder = { Text("Search, e.g. chicken breast") },
-                    singleLine = true,
-                    keyboardOptions = KeyboardOptions(imeAction = ImeAction.Search),
-                    keyboardActions = KeyboardActions(onSearch = { search() }),
-                    modifier = Modifier.weight(1f),
-                )
-                Button(onClick = { search() }, enabled = !loading) { Text("Search") }
+            // Search bar: rounded, with a search icon and a clear button.
+            TextField(
+                value = query,
+                onValueChange = { query = it },
+                placeholder = { Text("Search foods, brands, meals") },
+                leadingIcon = { Icon(Icons.Filled.Search, contentDescription = null) },
+                trailingIcon = {
+                    if (query.isNotEmpty()) {
+                        IconButton(onClick = {
+                            query = ""
+                            results = null
+                            message = null
+                        }) { Icon(Icons.Filled.Clear, contentDescription = "Clear") }
+                    }
+                },
+                singleLine = true,
+                shape = RoundedCornerShape(28.dp),
+                colors = TextFieldDefaults.colors(
+                    focusedIndicatorColor = Color.Transparent,
+                    unfocusedIndicatorColor = Color.Transparent,
+                    disabledIndicatorColor = Color.Transparent,
+                ),
+                keyboardOptions = KeyboardOptions(imeAction = ImeAction.Search),
+                keyboardActions = KeyboardActions(onSearch = { search() }),
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(horizontal = 16.dp)
+                    .focusRequester(searchFocus),
+            )
+            Row(
+                Modifier
+                    .fillMaxWidth()
+                    .padding(horizontal = 16.dp, vertical = 10.dp),
+                horizontalArrangement = Arrangement.spacedBy(10.dp),
+            ) {
+                QuickAction("▦", "Scan barcode", Modifier.weight(1f)) { scan() }
+                QuickAction("✎", "Quick add", Modifier.weight(1f)) { manual = true }
             }
-            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                OutlinedButton(onClick = { scan() }, modifier = Modifier.weight(1f)) { Text("Scan barcode") }
-                OutlinedButton(onClick = { manual = true }, modifier = Modifier.weight(1f)) { Text("Enter manually") }
-            }
-            if (loading) Text("Searching…", style = MaterialTheme.typography.bodySmall)
-            message?.let { WarningText(it) }
+            if (loading) LinearProgressIndicator(Modifier.fillMaxWidth().padding(horizontal = 16.dp))
+            message?.let { Box(Modifier.padding(horizontal = 16.dp)) { WarningText(it) } }
 
             val list = results ?: recent
-            LazyColumn(Modifier.weight(1f)) {
+            LazyColumn(
+                Modifier.weight(1f),
+                contentPadding = PaddingValues(start = 16.dp, end = 16.dp, bottom = 24.dp),
+                verticalArrangement = Arrangement.spacedBy(8.dp),
+            ) {
                 item {
-                    Text(
-                        if (results == null) {
-                            if (recent.isEmpty()) "Search above, scan a barcode, or enter a food from its label." else "Recent foods"
-                        } else {
-                            "Results (values per 100 g)"
-                        },
-                        style = MaterialTheme.typography.labelLarge,
-                        modifier = Modifier.padding(vertical = 4.dp),
-                    )
+                    Row(verticalAlignment = Alignment.Bottom, modifier = Modifier.padding(top = 6.dp)) {
+                        Text(
+                            when {
+                                results != null -> "${list.size} results"
+                                recent.isEmpty() -> "Search, scan or quick add"
+                                else -> "Recent"
+                            },
+                            style = MaterialTheme.typography.titleSmall,
+                            fontWeight = FontWeight.SemiBold,
+                            modifier = Modifier.weight(1f),
+                        )
+                        if (list.isNotEmpty()) {
+                            Text("kcal per serving", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                        }
+                    }
+                }
+                if (results == null && recent.isEmpty()) {
+                    item {
+                        Text(
+                            "Type a food and tap search on your keyboard. Try \"weet-bix\", \"banana\" or \"chicken breast\".",
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        )
+                    }
                 }
                 items(list) { food ->
-                    Column {
-                        Column(
-                            Modifier
-                                .fillMaxWidth()
-                                .clickable { chosen = food }
-                                .padding(vertical = 8.dp),
-                        ) {
-                            Text(food.name, maxLines = 2)
-                            Text(
-                                "${food.source} · ${n(food.kcal100)} kcal · P ${formatKm(food.protein100)} · " +
-                                    "F ${formatKm(food.fat100)} · C ${formatKm(food.carbs100)} per 100 g",
-                                style = MaterialTheme.typography.bodySmall,
-                            )
-                        }
-                        HorizontalDivider()
-                    }
+                    FoodResultRow(food, onOpen = { chosen = food }, onQuickAdd = { onAdd(food, food.servingG ?: 100.0) })
                 }
                 item {
                     Text(
                         AustralianFoods.CREDIT + " Other foods: " +
                             (if (foodStore.hasFatSecret) "fatsecret and Open Food Facts." else "Open Food Facts and USDA FoodData Central."),
                         style = MaterialTheme.typography.labelSmall,
-                        modifier = Modifier.padding(top = 8.dp),
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        modifier = Modifier.padding(top = 12.dp),
                     )
                 }
                 if (foodStore.hasFatSecret) {
                     item {
-                        TextButton(onClick = { uriHandler.openUri(FatSecret.CREDIT_URL) }) { Text(FatSecret.CREDIT) }
-                    }
-                }
-                item {
-                    TextButton(onClick = { fsDialog = true }) {
-                        Text(if (foodStore.hasFatSecret) "fatsecret keys added. Change them" else "Add your fatsecret keys")
-                    }
-                }
-                if (!foodStore.hasFatSecret) {
-                    item {
-                        TextButton(onClick = { keyDialog = true }) {
-                            Text(if (foodStore.usdaKey.isBlank()) "Using USDA's shared demo key. Add your own free key" else "USDA key added. Change it")
-                        }
+                        Text(
+                            FatSecret.CREDIT,
+                            style = MaterialTheme.typography.labelSmall,
+                            color = MaterialTheme.colorScheme.primary,
+                            modifier = Modifier.clickable { uriHandler.openUri(FatSecret.CREDIT_URL) }.padding(vertical = 4.dp),
+                        )
                     }
                 }
             }
@@ -665,6 +700,82 @@ private fun AddFoodScreen(
                 keyDialog = false
             },
         )
+    }
+}
+
+@Composable
+private fun QuickAction(icon: String, label: String, modifier: Modifier, onClick: () -> Unit) {
+    Card(
+        onClick = onClick,
+        modifier = modifier,
+        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.secondaryContainer),
+        shape = RoundedCornerShape(16.dp),
+    ) {
+        Row(
+            Modifier.padding(horizontal = 14.dp, vertical = 12.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(10.dp),
+        ) {
+            Text(icon, style = MaterialTheme.typography.titleMedium)
+            Text(label, style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.onSecondaryContainer)
+        }
+    }
+}
+
+/** Short label for where a food came from. */
+private fun sourceTag(source: String): String = when {
+    source.contains("Australian", ignoreCase = true) || source.contains("AFCD", ignoreCase = true) -> "Australian"
+    source.equals("Open Food Facts", ignoreCase = true) -> "Packaged"
+    else -> source.replaceFirstChar { it.uppercase() }
+}
+
+/** One food: name, source and macros on the left; calories and a quick-add button on the right. */
+@Composable
+private fun FoodResultRow(food: FoodItem, onOpen: () -> Unit, onQuickAdd: () -> Unit) {
+    val grams = food.servingG ?: 100.0
+    val t = FoodMath.forGrams(food, grams)
+    Card(
+        onClick = onOpen,
+        modifier = Modifier.fillMaxWidth(),
+        shape = RoundedCornerShape(16.dp),
+        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainerLow),
+    ) {
+        Row(Modifier.padding(start = 14.dp, top = 10.dp, bottom = 10.dp, end = 4.dp), verticalAlignment = Alignment.CenterVertically) {
+            Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
+                Text(food.name, maxLines = 2, style = MaterialTheme.typography.bodyLarge, fontWeight = FontWeight.Medium)
+                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                    Text(
+                        sourceTag(food.source),
+                        style = MaterialTheme.typography.labelSmall,
+                        color = MaterialTheme.colorScheme.onTertiaryContainer,
+                        modifier = Modifier
+                            .clip(RoundedCornerShape(6.dp))
+                            .background(MaterialTheme.colorScheme.tertiaryContainer)
+                            .padding(horizontal = 6.dp, vertical = 1.dp),
+                    )
+                    Text(
+                        "${formatKm(grams)} g · P ${n(t.protein)} · C ${n(t.carbs)} · F ${n(t.fat)}",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                }
+            }
+            Column(horizontalAlignment = Alignment.End, modifier = Modifier.padding(start = 8.dp)) {
+                Text(n(t.kcal), style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
+                Text("kcal", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            }
+            IconButton(onClick = onQuickAdd) {
+                Box(
+                    Modifier
+                        .size(32.dp)
+                        .clip(CircleShape)
+                        .background(MaterialTheme.colorScheme.primary),
+                    contentAlignment = Alignment.Center,
+                ) {
+                    Icon(Icons.Filled.Add, contentDescription = "Add ${formatKm(grams)} g", tint = MaterialTheme.colorScheme.onPrimary, modifier = Modifier.size(20.dp))
+                }
+            }
+        }
     }
 }
 
@@ -792,7 +903,7 @@ private fun numberBox(label: String, value: String, unit: String, onChange: (Str
 }
 
 @Composable
-private fun FatSecretKeyDialog(key: String, secret: String, onDismiss: () -> Unit, onSave: (String, String) -> Unit) {
+internal fun FatSecretKeyDialog(key: String, secret: String, onDismiss: () -> Unit, onSave: (String, String) -> Unit) {
     var k by remember { mutableStateOf(key) }
     var s by remember { mutableStateOf(secret) }
     AlertDialog(
@@ -822,7 +933,7 @@ private fun FatSecretKeyDialog(key: String, secret: String, onDismiss: () -> Uni
 }
 
 @Composable
-private fun UsdaKeyDialog(current: String, onDismiss: () -> Unit, onSave: (String) -> Unit) {
+internal fun UsdaKeyDialog(current: String, onDismiss: () -> Unit, onSave: (String) -> Unit) {
     var key by remember { mutableStateOf(current) }
     AlertDialog(
         onDismissRequest = onDismiss,

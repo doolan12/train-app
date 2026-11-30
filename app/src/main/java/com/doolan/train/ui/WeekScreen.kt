@@ -91,7 +91,14 @@ fun WeekScreen(store: TrainingStore, profileStore: ProfileStore, onOpenTab: (Int
     val sessions = remember { store.loadSessions() }
     val runs = remember { store.loadRuns() }
     var planning by remember { mutableStateOf(false) }
+    var settings by remember { mutableStateOf(false) }
     val today = LocalDate.now()
+
+    if (settings) {
+        androidx.activity.compose.BackHandler { settings = false }
+        SettingsScreen(onBack = { settings = false })
+        return
+    }
 
 
     val w = week
@@ -101,6 +108,14 @@ fun WeekScreen(store: TrainingStore, profileStore: ProfileStore, onOpenTab: (Int
         topBar = {
             TopAppBar(
                 title = { Text(if (showSetup) "Plan my week" else "This week") },
+                actions = {
+                    androidx.compose.material3.IconButton(onClick = { settings = true }) {
+                        androidx.compose.material3.Icon(
+                            androidx.compose.material.icons.Icons.Filled.Settings,
+                            contentDescription = "Settings",
+                        )
+                    }
+                },
             )
         },
     ) { padding ->
@@ -396,7 +411,7 @@ private fun WeekHome(
         verticalArrangement = Arrangement.spacedBy(10.dp),
     ) {
         item { UpdateBanner() }
-        item { GarminCard() }
+        item { GarminCard(compact = true) }
         item {
             Column {
                 Text("Week of ${monday.format(WEEK_OF)}", style = MaterialTheme.typography.titleMedium)
@@ -471,14 +486,11 @@ private fun WeekHome(
         item {
             OutlinedButton(onClick = onReplan, modifier = Modifier.fillMaxWidth()) { Text("Re-plan my week") }
         }
-        item { ReminderCard() }
-        item { BackupCard() }
-        item { UpdateCard() }
     }
 }
 
 @Composable
-private fun ReminderCard() {
+internal fun ReminderCard() {
     val context = LocalContext.current
     val store = remember { ReminderStore(context) }
     var enabled by remember { mutableStateOf(store.enabled && WeeklyReminder.hasPermission(context)) }

@@ -33,7 +33,7 @@ import kotlinx.coroutines.launch
 
 /** Garmin (and any other Health Connect app): recovery check, steps, and run/weight import. */
 @Composable
-fun GarminCard(onSynced: () -> Unit = {}) {
+fun GarminCard(compact: Boolean = false, onSynced: () -> Unit = {}) {
     val context = LocalContext.current
     val prefs = remember { context.getSharedPreferences("garmin_prefs", Context.MODE_PRIVATE) }
     val status = remember { HealthConnect.status(context) }
@@ -73,6 +73,30 @@ fun GarminCard(onSynced: () -> Unit = {}) {
         val g = runCatching { HealthConnect.granted(context) }.getOrDefault(emptySet())
         granted = g
         if (g.isNotEmpty()) syncNow()
+    }
+
+    if (compact) {
+        // On the Week screen: just today's recovery, once connected. Setup lives in Settings.
+        val d = day ?: return
+        val r = WatchImport.readiness(d)
+        val bits = listOfNotNull(
+            d.sleepMin?.let { "Sleep ${it / 60}h ${it % 60}m" },
+            d.restingHr?.let { "Resting HR $it" },
+            d.stepsToday?.let { "${"%,d".format(it)} steps" },
+        )
+        if (r == null && bits.isEmpty()) return
+        Card(
+            Modifier.fillMaxWidth(),
+            colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.secondaryContainer),
+        ) {
+            Column(Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                r?.let {
+                    Text((if (it.good) "✅ " else "⚠️ ") + it.text, style = MaterialTheme.typography.bodyMedium, fontWeight = FontWeight.SemiBold)
+                }
+                if (bits.isNotEmpty()) Text("Garmin · " + bits.joinToString(" · "), style = MaterialTheme.typography.bodySmall)
+            }
+        }
+        return
     }
 
     Card(
