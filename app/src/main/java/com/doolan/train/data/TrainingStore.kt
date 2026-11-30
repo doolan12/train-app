@@ -85,7 +85,7 @@ class TrainingStore(context: Context) {
 
     fun photos(): List<File> = photoDir().listFiles { f -> f.name.endsWith(".jpg") }.orEmpty().sortedBy { it.name }
 
-     = kotlinx.serialization.builtins.MapSerializer(
+    private val noteMap = kotlinx.serialization.builtins.MapSerializer(
         kotlinx.serialization.serializer<String>(),
         com.doolan.train.training.ExerciseNote.serializer(),
     )
