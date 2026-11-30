@@ -1,0 +1,18 @@
+# Same app state, dark mode on. Key screens only.
+appId: com.doolan.train
+---
+- launchApp
+- takeScreenshot: dark-01-week
+- tapOn: "Lift"
+- takeScreenshot: dark-02-lift
+- tapOn: "Start workout"
+- takeScreenshot: dark-03-workout
+- back
+- tapOn: "Food"
+- takeScreenshot: dark-04-food
+- tapOn: "Add to Breakfast"
+- takeScreenshot: dark-05-add-food
+- back
+- tapOn: "Week"
+- tapOn: "Settings"
+- takeScreenshot: dark-06-settings

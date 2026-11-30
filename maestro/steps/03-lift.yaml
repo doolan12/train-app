@@ -1,0 +1,58 @@
+appId: com.doolan.train
+---
+- tapOn: "Lift"
+- takeScreenshot: 11-lift-home
+- scroll
+- takeScreenshot: 12-lift-exercises
+- scrollUntilVisible:
+    element: "Start workout"
+    direction: UP
+    optional: true
+- tapOn: "Start workout"
+- takeScreenshot: 13-workout-start
+- tapOn:
+    text: "kg"
+    index: 0
+- inputText: "60"
+- tapOn:
+    text: "reps"
+    index: 0
+- inputText: "8"
+- hideKeyboard
+- takeScreenshot: 14-set-filled
+- tapOn:
+    checked: false
+    index: 0
+- takeScreenshot: 15-set-ticked-rest-timer
+- scrollUntilVisible:
+    element: "+ Drop set"
+    direction: DOWN
+- tapOn:
+    text: "+ Drop set"
+    index: 0
+- takeScreenshot: 16-drop-set-added
+- scrollUntilVisible:
+    element: "Superset with next"
+    direction: DOWN
+    optional: true
+- tapOn:
+    text: "Superset with next"
+    index: 0
+    optional: true
+- takeScreenshot: 17-superset
+- scrollUntilVisible:
+    element: "Finish workout"
+    direction: DOWN
+    timeout: 30000
+- takeScreenshot: 18-workout-bottom
+- tapOn: "Finish workout"
+- takeScreenshot: 19-finish-confirm
+- tapOn:
+    text: "Finish"
+    index: 0
+    optional: true
+- takeScreenshot: 20-after-finish-recovery
+- tapOn:
+    text: "Save"
+    optional: true
+- takeScreenshot: 21-lift-after

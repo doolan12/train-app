@@ -1,0 +1,24 @@
+appId: com.doolan.train
+---
+- tapOn: "Food"
+- takeScreenshot: 26-food-diary
+- tapOn:
+    text: "Targets"
+    optional: true
+- takeScreenshot: 27-targets
+- back
+- tapOn: "Add to Breakfast"
+- takeScreenshot: 28-add-food
+- tapOn: "Search foods, brands, meals"
+- inputText: "banana"
+- pressKey: Enter
+- takeScreenshot: 29-search-results
+- tapOn:
+    text: ".*[Bb]anana.*"
+    index: 0
+    optional: true
+- takeScreenshot: 30-amount-dialog
+- tapOn:
+    text: "Add"
+    optional: true
+- takeScreenshot: 31-diary-after-add

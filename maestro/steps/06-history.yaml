@@ -1,0 +1,12 @@
+appId: com.doolan.train
+---
+- tapOn: "History"
+- takeScreenshot: 32-history-log
+- tapOn: "Progress"
+- takeScreenshot: 33-progress-top
+- scroll
+- takeScreenshot: 34-progress-2
+- scroll
+- takeScreenshot: 35-progress-3
+- scroll
+- takeScreenshot: 36-progress-4

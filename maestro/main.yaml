@@ -1,0 +1,14 @@
+# Full user walkthrough. Runs the steps in order on a fresh install.
+appId: com.doolan.train
+---
+- launchApp:
+    clearState: true
+- tapOn:
+    text: "Allow"
+    optional: true
+- runFlow: steps/01-plan-week.yaml
+- runFlow: steps/02-week-settings.yaml
+- runFlow: steps/03-lift.yaml
+- runFlow: steps/04-run.yaml
+- runFlow: steps/05-food.yaml
+- runFlow: steps/06-history.yaml

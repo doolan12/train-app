@@ -1,0 +1,18 @@
+appId: com.doolan.train
+---
+- tapOn: "Run"
+- takeScreenshot: 22-run-home
+- scroll
+- takeScreenshot: 23-run-plan
+- tapOn:
+    text: "Type it in"
+    index: 0
+    optional: true
+- takeScreenshot: 24-run-type-in
+- back
+- tapOn:
+    text: "Map a route"
+    index: 0
+    optional: true
+- takeScreenshot: 25-route-screen
+- back

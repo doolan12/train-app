@@ -1,0 +1,15 @@
+# Same app state, text size 130%.
+appId: com.doolan.train
+---
+- launchApp
+- takeScreenshot: large-01-week
+- tapOn: "Settings"
+- takeScreenshot: large-02-settings
+- back
+- tapOn: "Food"
+- takeScreenshot: large-03-food
+- tapOn: "Add to Breakfast"
+- takeScreenshot: large-04-add-food
+- back
+- tapOn: "Lift"
+- takeScreenshot: large-05-lift

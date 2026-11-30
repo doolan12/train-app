@@ -1,0 +1,14 @@
+appId: com.doolan.train
+---
+- scrollUntilVisible:
+    element: "Re-plan my week"
+    direction: DOWN
+    optional: true
+- takeScreenshot: 07-week-bottom
+- tapOn: "Settings"
+- takeScreenshot: 08-settings-top
+- scroll
+- takeScreenshot: 09-settings-middle
+- scroll
+- takeScreenshot: 10-settings-bottom
+- back

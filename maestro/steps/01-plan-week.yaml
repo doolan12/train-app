@@ -1,0 +1,34 @@
+appId: com.doolan.train
+---
+- takeScreenshot: 01-first-launch
+- tapOn:
+    text: "Muscle building"
+    optional: true
+- tapOn:
+    text: "60 min"
+    optional: true
+- takeScreenshot: 02-plan-weights
+- scrollUntilVisible:
+    element: "Marathon"
+    direction: DOWN
+    optional: true
+- tapOn:
+    text: "Marathon"
+    optional: true
+- tapOn:
+    text: "How far you run in a normal week now"
+    optional: true
+- inputText: "20"
+- hideKeyboard
+- takeScreenshot: 03-plan-running
+- scrollUntilVisible:
+    element: "Soccer or other sport (optional)"
+    direction: DOWN
+    optional: true
+- takeScreenshot: 04-plan-days
+- scrollUntilVisible:
+    element: "Create my week"
+    direction: DOWN
+- takeScreenshot: 05-plan-preview
+- tapOn: "Create my week"
+- takeScreenshot: 06-week-created
