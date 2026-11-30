@@ -45,6 +45,7 @@ import com.doolan.train.training.RunLog
 import com.doolan.train.training.RunPaces
 import com.doolan.train.training.RunPlanner
 import com.doolan.train.training.RunType
+import com.doolan.train.training.Stretching
 import com.doolan.train.training.RunProgram
 import com.doolan.train.training.RunTarget
 import com.doolan.train.training.formatDuration
@@ -475,6 +476,7 @@ private fun RunCard(
     onMap: () -> Unit,
     onDelete: () -> Unit,
 ) {
+    var showStretches by remember { mutableStateOf(false) }
     Card(Modifier.fillMaxWidth()) {
         Column(Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
             Row(verticalAlignment = Alignment.CenterVertically) {
@@ -506,7 +508,27 @@ private fun RunCard(
                     OutlinedButton(onClick = onMap) { Text("Map a route") }
                 }
             }
+            TextButton(onClick = { showStretches = true }) { Text("Warm-up and stretches") }
         }
+    }
+
+    if (showStretches) {
+        AlertDialog(
+            onDismissRequest = { showStretches = false },
+            title = { Text("Warm-up and stretches") },
+            text = {
+                Column(
+                    Modifier.verticalScroll(rememberScrollState()),
+                    verticalArrangement = Arrangement.spacedBy(12.dp),
+                ) {
+                    listOf(Stretching.runWarmUp, Stretching.runCoolDown).forEach { r ->
+                        Text("${r.title} · ${r.minutes} min", style = MaterialTheme.typography.titleMedium)
+                        RoutineSteps(r)
+                    }
+                }
+            },
+            confirmButton = { TextButton(onClick = { showStretches = false }) { Text("Done") } },
+        )
     }
 }
 

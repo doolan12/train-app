@@ -64,6 +64,7 @@ import com.doolan.train.training.MuscleGroup
 import com.doolan.train.training.ProgramOptions
 import com.doolan.train.training.Program
 import com.doolan.train.training.SlotRole
+import com.doolan.train.training.Stretching
 import com.doolan.train.training.ProgramGenerator
 import com.doolan.train.training.Progression
 import com.doolan.train.training.Session
@@ -421,6 +422,9 @@ private fun WorkoutScreen(
         contentPadding = PaddingValues(16.dp),
         verticalArrangement = Arrangement.spacedBy(12.dp),
     ) {
+        val lowerDay = day.slots.any { it.lowerBody }
+        val upperDay = day.slots.any { !it.lowerBody }
+        item { RoutineCard(Stretching.workoutWarmUp(lowerDay, upperDay)) }
         itemsIndexed(draft.exercises) { i, ex ->
             ExerciseCard(
                 program = program,
@@ -441,6 +445,7 @@ private fun WorkoutScreen(
                 onSwap = { swapIndex = i },
             )
         }
+        item { RoutineCard(Stretching.workoutCoolDown(lowerDay, upperDay)) }
         item {
             Button(onClick = { confirmFinish = true }, modifier = Modifier.fillMaxWidth()) { Text("Finish workout") }
         }

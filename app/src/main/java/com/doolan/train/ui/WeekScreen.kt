@@ -63,6 +63,7 @@ import com.doolan.train.training.PlannedDay
 import com.doolan.train.training.Program
 import com.doolan.train.training.ProgramGenerator
 import com.doolan.train.training.ProgramOptions
+import com.doolan.train.training.Stretching
 import com.doolan.train.training.RunLog
 import com.doolan.train.training.RunPlanner
 import com.doolan.train.training.RunProgram
@@ -340,6 +341,8 @@ private fun WeekHome(
     onReplan: () -> Unit,
 ) {
     val monday = today.minusDays((today.dayOfWeek.value - 1).toLong())
+    var showMobility by remember { mutableStateOf(false) }
+    if (showMobility) RoutineDialog(Stretching.restDayMobility) { showMobility = false }
     val runWeekNumber = runPlan?.let { RunPlanner.weekNumber(it, today).coerceIn(1, it.weeks.size) }
     val runWeek = runPlan?.weeks?.getOrNull((runWeekNumber ?: 1) - 1)
     val mismatch =
@@ -356,7 +359,11 @@ private fun WeekHome(
                     day.available -> "Rest"
                     else -> "Not training"
                 },
-                if (day.dayOfWeek in week.sportDays) "Counts as a hard day for your legs" else null,
+                if (day.dayOfWeek in week.sportDays) {
+                    "Counts as a hard day for your legs. Tap for stretches."
+                } else {
+                    "Tap for a 10-minute stretching routine"
+                },
                 false,
                 null,
             )
@@ -408,6 +415,13 @@ private fun WeekHome(
             }
         }
         items(week.notes) { WarningText(it) }
+        item {
+            Text(
+                "Tap a rest day for a 10-minute stretching routine. Workouts and runs have their own warm-up and " +
+                    "cool-down stretches.",
+                style = MaterialTheme.typography.bodySmall,
+            )
+        }
         items(week.days) { day ->
             val view = describe(day)
             val isToday = monday.plusDays((day.dayOfWeek - 1).toLong()) == today
@@ -420,7 +434,7 @@ private fun WeekHome(
                 },
                 modifier = Modifier
                     .fillMaxWidth()
-                    .then(if (tab != null) Modifier.clickable { onOpenTab(tab) } else Modifier),
+                    .clickable { if (tab != null) onOpenTab(tab) else showMobility = true },
             ) {
                 val stripe = when (tab) {
                     TAB_LIFT -> MaterialTheme.colorScheme.primary
