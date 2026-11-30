@@ -129,7 +129,7 @@ object RouteApi {
         return when {
             code == 401 || code == 403 -> "The route service didn't accept your key. Check it in Route settings."
             code == 429 -> "You've used today's free routes. Try again tomorrow."
-            code == 410 || code == 404 -> "The route service has moved. Update the app to the latest version."
+            code == 410 -> "The route service has moved. Update the app to the latest version."
             message?.contains("routable point", ignoreCase = true) == true ->
                 "Your start point isn't near a footpath or road the map knows. Move a little and try again."
             message != null -> "The route service said: $message"
