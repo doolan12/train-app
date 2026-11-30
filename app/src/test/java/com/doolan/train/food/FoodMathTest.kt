@@ -42,4 +42,14 @@ class FoodMathTest {
     fun caloriesFromMacros() {
         assertEquals(4 * 10 + 4 * 20 + 9 * 5.0, FoodMath.kcalFromMacros(10.0, 5.0, 20.0), 1e-9)
     }
+
+    @Test
+    fun streakCountsDaysInARow() {
+        val today = java.time.LocalDate.of(2026, 11, 30)
+        fun e(d: String) = FoodEntry(d, Meal.LUNCH, rice, 100.0)
+        assertEquals(3, FoodMath.streak(listOf(e("2026-11-30"), e("2026-11-29"), e("2026-11-28"), e("2026-11-26")), today))
+        // Today not logged yet still keeps yesterday's streak.
+        assertEquals(2, FoodMath.streak(listOf(e("2026-11-29"), e("2026-11-28")), today))
+        assertEquals(0, FoodMath.streak(listOf(e("2026-11-27")), today))
+    }
 }

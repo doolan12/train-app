@@ -50,5 +50,17 @@ object FoodMath {
         entries.asReversed().map { it.food }.distinctBy { it.name.lowercase() + "|" + it.source }.take(limit)
 
     /** Calories from protein, carbs and fat when a food has no energy value. */
+    /** Days in a row with food logged, counting back from today (or yesterday, if today is still empty). */
+    fun streak(entries: List<FoodEntry>, today: java.time.LocalDate): Int {
+        val days = entries.map { it.date }.toSet()
+        var d = if (today.toString() in days) today else today.minusDays(1)
+        var n = 0
+        while (d.toString() in days) {
+            n++
+            d = d.minusDays(1)
+        }
+        return n
+    }
+
     fun kcalFromMacros(protein: Double, fat: Double, carbs: Double): Double = protein * 4 + carbs * 4 + fat * 9
 }

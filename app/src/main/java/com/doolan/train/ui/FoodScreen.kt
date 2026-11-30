@@ -3,6 +3,21 @@
 package com.doolan.train.ui
 
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Add
+import androidx.compose.material.icons.filled.Check
+import androidx.compose.material.icons.filled.KeyboardArrowDown
+import androidx.compose.material.icons.filled.KeyboardArrowUp
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.size
 import androidx.compose.material3.CircularProgressIndicator
@@ -142,23 +157,25 @@ private fun DiaryScreen(
     val dayEntries = entries.withIndex().filter { it.value.date == day.toString() }
     val eaten = FoodMath.total(dayEntries.map { it.value })
     var editing by remember { mutableStateOf<Int?>(null) }
+    val loggedDays = remember(entries) { entries.map { it.date }.toSet() }
+    val streak = remember(entries) { FoodMath.streak(entries, today) }
 
     Scaffold(
         topBar = {
             TopAppBar(
-                title = { Text("Food") },
-                actions = { TextButton(onClick = onEditTargets) { Text("Edit targets") } },
+                title = { Text("Food diary") },
+                actions = { TextButton(onClick = onEditTargets) { Text("Targets") } },
             )
         },
     ) { padding ->
         LazyColumn(
             modifier = Modifier.padding(padding),
-            contentPadding = PaddingValues(16.dp),
+            contentPadding = PaddingValues(start = 12.dp, end = 12.dp, bottom = 24.dp),
             verticalArrangement = Arrangement.spacedBy(10.dp),
         ) {
             item {
                 Row(verticalAlignment = Alignment.CenterVertically) {
-                    TextButton(onClick = { onDayChange(day.minusDays(1)) }) { Text("‹ Back") }
+                    TextButton(onClick = { onDayChange(day.minusDays(1)) }) { Text("‹", style = MaterialTheme.typography.titleLarge) }
                     Text(
                         when (day) {
                             today -> "Today"
@@ -166,23 +183,37 @@ private fun DiaryScreen(
                             else -> day.format(DAY_FORMAT)
                         },
                         style = MaterialTheme.typography.titleMedium,
+                        fontWeight = FontWeight.SemiBold,
+                        textAlign = TextAlign.Center,
                         modifier = Modifier.weight(1f),
                     )
-                    TextButton(onClick = { onDayChange(day.plusDays(1)) }, enabled = day < today) { Text("Next ›") }
-                }
-            }
-            item { TotalsCard(eaten, targets) }
-            Meal.entries.forEach { meal ->
-                val mealEntries = dayEntries.filter { it.value.meal == meal }
-                item(key = "header-${meal.name}") {
-                    Row(verticalAlignment = Alignment.CenterVertically) {
-                        Text(meal.label, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold, modifier = Modifier.weight(1f))
-                        Text("${n(FoodMath.total(mealEntries.map { it.value }).kcal)} kcal")
-                        TextButton(onClick = { onAdd(meal) }) { Text("+ Add") }
+                    TextButton(onClick = { onDayChange(day.plusDays(1)) }, enabled = day < today) {
+                        Text("›", style = MaterialTheme.typography.titleLarge)
                     }
                 }
-                items(mealEntries, key = { "entry-${it.index}" }) { (index, entry) ->
-                    EntryRow(entry) { editing = index }
+            }
+            item { WeekStrip(day, today, loggedDays, onDayChange) }
+            if (streak > 0) {
+                item {
+                    Text(
+                        "🔥 $streak-day food logging streak",
+                        style = MaterialTheme.typography.labelLarge,
+                        color = MaterialTheme.colorScheme.tertiary,
+                        modifier = Modifier.padding(start = 4.dp),
+                    )
+                }
+            }
+            item { SummaryCard(eaten, targets) }
+            Meal.entries.forEach { meal ->
+                val mealEntries = dayEntries.filter { it.value.meal == meal }
+                item(key = "meal-${meal.name}") {
+                    MealCard(
+                        meal = meal,
+                        entries = mealEntries,
+                        dayKcal = targets?.calories,
+                        onAdd = { onAdd(meal) },
+                        onEdit = { editing = it },
+                    )
                 }
             }
         }
@@ -211,46 +242,183 @@ private fun DiaryScreen(
     }
 }
 
+private val WEEK_LETTER = DateTimeFormatter.ofPattern("EEEEE")
+
+/** Monday to Sunday of the shown week. A tick means food was logged that day. Tap a day to open it. */
 @Composable
-private fun TotalsCard(eaten: Totals, targets: MacroTargets?) {
+private fun WeekStrip(day: LocalDate, today: LocalDate, logged: Set<String>, onPick: (LocalDate) -> Unit) {
+    val monday = day.minusDays((day.dayOfWeek.value - 1).toLong())
+    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceEvenly) {
+        (0L..6L).map { monday.plusDays(it) }.forEach { d ->
+            val selected = d == day
+            val done = d.toString() in logged
+            val future = d.isAfter(today)
+            Column(
+                horizontalAlignment = Alignment.CenterHorizontally,
+                modifier = Modifier
+                    .clip(CircleShape)
+                    .clickable(enabled = !future) { onPick(d) }
+                    .padding(4.dp),
+            ) {
+                Box(
+                    Modifier
+                        .size(34.dp)
+                        .clip(CircleShape)
+                        .background(
+                            when {
+                                selected -> MaterialTheme.colorScheme.primary
+                                done -> MaterialTheme.colorScheme.primaryContainer
+                                else -> Color.Transparent
+                            },
+                        )
+                        .border(
+                            1.5.dp,
+                            if (selected || done) Color.Transparent else MaterialTheme.colorScheme.outlineVariant,
+                            CircleShape,
+                        ),
+                    contentAlignment = Alignment.Center,
+                ) {
+                    when {
+                        done -> Icon(
+                            Icons.Filled.Check, contentDescription = "Logged",
+                            tint = if (selected) MaterialTheme.colorScheme.onPrimary else MaterialTheme.colorScheme.primary,
+                            modifier = Modifier.size(18.dp),
+                        )
+                        selected -> Text(
+                            "${d.dayOfMonth}", color = MaterialTheme.colorScheme.onPrimary,
+                            style = MaterialTheme.typography.labelMedium,
+                        )
+                        else -> Text(
+                            "${d.dayOfMonth}",
+                            color = if (future) MaterialTheme.colorScheme.outline else MaterialTheme.colorScheme.onSurfaceVariant,
+                            style = MaterialTheme.typography.labelMedium,
+                        )
+                    }
+                }
+                Text(
+                    d.format(WEEK_LETTER),
+                    style = MaterialTheme.typography.labelSmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+            }
+        }
+    }
+}
+
+/** One line of numbers like a nutrition label: fat, carbs, protein, % of daily calories, calories. */
+@Composable
+private fun MacroRow(t: Totals, dayKcal: Int?, big: Boolean, modifier: Modifier = Modifier) {
+    val pct = dayKcal?.takeIf { it > 0 }?.let { "${(t.kcal / it * 100).roundToInt()}%" } ?: "–"
+    Row(modifier.fillMaxWidth(), verticalAlignment = Alignment.Bottom) {
+        listOf("Fat" to n1(t.fat), "Carbs" to n1(t.carbs), "Protein" to n1(t.protein), "Of day" to pct).forEach { (label, value) ->
+            Column(Modifier.weight(1f), horizontalAlignment = Alignment.CenterHorizontally) {
+                if (big) Text(label, style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                Text(value, style = MaterialTheme.typography.bodySmall)
+            }
+        }
+        Column(Modifier.weight(1.2f), horizontalAlignment = Alignment.End) {
+            if (big) Text("Calories", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            Text(
+                n(t.kcal),
+                style = if (big) MaterialTheme.typography.titleLarge else MaterialTheme.typography.bodySmall,
+                fontWeight = if (big) FontWeight.Bold else FontWeight.Normal,
+            )
+        }
+    }
+}
+
+private fun n1(d: Double): String = if (d >= 100) n(d) else String.format(java.util.Locale.ROOT, "%.1f", d)
+
+@Composable
+private fun SummaryCard(eaten: Totals, targets: MacroTargets?) {
     Card(Modifier.fillMaxWidth()) {
-        Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        Column(Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            MacroRow(eaten, targets?.calories, big = true)
             if (targets == null) {
-                Text("${n(eaten.kcal)} kcal eaten", style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold)
-                Text("Tap Edit targets to set your calories and macros.", style = MaterialTheme.typography.bodySmall)
+                Text("Tap Targets to set your calories and macros.", style = MaterialTheme.typography.bodySmall)
             } else {
                 val left = targets.calories - eaten.kcal
-                val over = left < 0
-                val fraction = if (targets.calories > 0) (eaten.kcal / targets.calories).toFloat().coerceIn(0f, 1f) else 0f
-                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(16.dp)) {
-                    Box(Modifier.size(104.dp), contentAlignment = Alignment.Center) {
-                        CircularProgressIndicator(
-                            progress = { fraction },
-                            modifier = Modifier.size(104.dp),
-                            strokeWidth = 10.dp,
-                            color = if (over) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.primary,
-                            trackColor = MaterialTheme.colorScheme.surfaceVariant,
-                            strokeCap = StrokeCap.Round,
-                        )
-                        Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                            Text(
-                                n(if (over) -left else left),
-                                style = MaterialTheme.typography.titleLarge,
-                                color = if (over) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.onSurface,
-                            )
-                            Text(
-                                if (over) "kcal over" else "kcal left",
-                                style = MaterialTheme.typography.labelSmall,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                            )
-                        }
-                    }
-                    Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                        Text("${n(eaten.kcal)} of ${targets.calories} kcal", style = MaterialTheme.typography.titleMedium)
-                        ProgressLine("Protein", eaten.protein, targets.proteinG.toDouble(), "g")
-                        ProgressLine("Fat", eaten.fat, targets.fatG.toDouble(), "g")
-                        ProgressLine("Carbs", eaten.carbs, targets.carbsG.toDouble(), "g")
-                    }
+                LinearProgressIndicator(
+                    progress = { if (targets.calories > 0) (eaten.kcal / targets.calories).toFloat().coerceIn(0f, 1f) else 0f },
+                    modifier = Modifier.fillMaxWidth().height(8.dp).clip(RoundedCornerShape(4.dp)),
+                    color = if (left < 0) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.primary,
+                    trackColor = MaterialTheme.colorScheme.surfaceVariant,
+                    strokeCap = StrokeCap.Round,
+                    gapSize = 0.dp,
+                    drawStopIndicator = {},
+                )
+                Text(
+                    (if (left >= 0) "${n(left)} kcal left of ${targets.calories}" else "${n(-left)} kcal over your ${targets.calories}") +
+                        " · protein ${n(eaten.protein)} of ${targets.proteinG} g",
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+            }
+        }
+    }
+}
+
+private fun mealIcon(m: Meal): String = when (m) {
+    Meal.BREAKFAST -> "🌅"
+    Meal.LUNCH -> "☀️"
+    Meal.DINNER -> "🌇"
+    Meal.SNACKS -> "🌙"
+}
+
+@Composable
+private fun MealCard(
+    meal: Meal,
+    entries: List<IndexedValue<FoodEntry>>,
+    dayKcal: Int?,
+    onAdd: () -> Unit,
+    onEdit: (Int) -> Unit,
+) {
+    val total = FoodMath.total(entries.map { it.value })
+    var open by rememberSaveable(meal.name) { mutableStateOf(true) }
+    Card(Modifier.fillMaxWidth()) {
+        Row(
+            Modifier
+                .fillMaxWidth()
+                .padding(start = 14.dp, end = 6.dp, top = 8.dp, bottom = 8.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Text(mealIcon(meal), style = MaterialTheme.typography.titleMedium)
+            Text(
+                meal.label,
+                style = MaterialTheme.typography.titleMedium,
+                fontWeight = FontWeight.SemiBold,
+                modifier = Modifier.padding(start = 10.dp).weight(1f),
+            )
+            if (entries.isNotEmpty()) {
+                Column(horizontalAlignment = Alignment.End) {
+                    Text(n(total.kcal), style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.Bold)
+                    Text("Calories", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                }
+            }
+            IconButton(onClick = onAdd) {
+                Icon(Icons.Filled.Add, contentDescription = "Add to ${meal.label}", tint = MaterialTheme.colorScheme.primary)
+            }
+        }
+        if (entries.isNotEmpty()) {
+            Row(
+                Modifier
+                    .fillMaxWidth()
+                    .background(MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.6f))
+                    .clickable { open = !open }
+                    .padding(horizontal = 14.dp, vertical = 6.dp),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                MacroRow(total, dayKcal, big = false, modifier = Modifier.weight(1f))
+                Icon(
+                    if (open) Icons.Filled.KeyboardArrowUp else Icons.Filled.KeyboardArrowDown,
+                    contentDescription = if (open) "Hide foods" else "Show foods",
+                    modifier = Modifier.padding(start = 6.dp).size(20.dp),
+                )
+            }
+            if (open) {
+                entries.forEach { (index, entry) ->
+                    EntryRow(entry) { onEdit(index) }
+                    HorizontalDivider(Modifier.padding(horizontal = 14.dp))
                 }
             }
         }
@@ -258,33 +426,24 @@ private fun TotalsCard(eaten: Totals, targets: MacroTargets?) {
 }
 
 @Composable
-private fun ProgressLine(label: String, eaten: Double, target: Double, unit: String) {
-    Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
-        Row {
-            Text(label, modifier = Modifier.weight(1f))
-            Text("${n(eaten)} / ${n(target)} $unit", fontWeight = FontWeight.SemiBold)
-        }
-        LinearProgressIndicator(
-            progress = { if (target > 0) (eaten / target).toFloat().coerceIn(0f, 1f) else 0f },
-            modifier = Modifier.fillMaxWidth(),
-        )
-    }
-}
-
-@Composable
 private fun EntryRow(entry: FoodEntry, onClick: () -> Unit) {
     val t = FoodMath.entry(entry)
-    Column(
+    Row(
         Modifier
             .fillMaxWidth()
             .clickable(onClick = onClick)
-            .padding(vertical = 4.dp),
+            .padding(horizontal = 14.dp, vertical = 8.dp),
+        verticalAlignment = Alignment.CenterVertically,
     ) {
-        Text(entry.food.name, maxLines = 2)
-        Text(
-            "${formatKm(entry.grams)} g · ${n(t.kcal)} kcal · P ${n(t.protein)} · F ${n(t.fat)} · C ${n(t.carbs)}",
-            style = MaterialTheme.typography.bodySmall,
-        )
+        Column(Modifier.weight(1f)) {
+            Text(entry.food.name, maxLines = 2, style = MaterialTheme.typography.bodyMedium)
+            Text(
+                "${formatKm(entry.grams)} g · P ${n(t.protein)} · F ${n(t.fat)} · C ${n(t.carbs)}",
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
+        }
+        Text(n(t.kcal), style = MaterialTheme.typography.bodyMedium, fontWeight = FontWeight.SemiBold)
     }
 }
 
