@@ -411,7 +411,14 @@ private fun SlotSummary(program: Program, week: Int, slot: Slot, sessions: List<
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
             }
-            if (last != null) Text("Last time: ${describeSets(last)}", style = MaterialTheme.typography.bodySmall)
+            if (last != null) {
+                Text("Last time: ${describeSets(last)}", style = MaterialTheme.typography.bodySmall)
+                Text(
+                    "Filled in from last time. Change anything that's different, then tick each set.",
+                    style = MaterialTheme.typography.labelSmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+            }
             Text(
                 if (suggested != null) {
                     "Today: ${formatKg(suggested)} kg"
@@ -449,9 +456,11 @@ private fun WorkoutScreen(
     /** Swaps exercise [i] for [newId] today and in the programme, with a fresh suggested weight. */
     fun swapTo(i: Int, newId: String) {
         val slot = day.slots.getOrNull(i)
-        val newWeight = slot?.let { Progression.suggestedWeight(it.copy(exerciseId = newId), sessions) }
-            ?.let(::formatKg) ?: ""
-        updateExercise(i) { e -> DraftExercise(newId, e.sets.map { DraftSet(weight = newWeight) }) }
+        updateExercise(i) { e ->
+            val sets = slot?.let { Progression.prefill(it.copy(exerciseId = newId), sessions, e.sets.size) }
+                ?: e.sets.map { DraftSet() }
+            DraftExercise(newId, sets)
+        }
         onProgramChange(
             program.copy(
                 days = program.days.mapIndexed { di, dd ->

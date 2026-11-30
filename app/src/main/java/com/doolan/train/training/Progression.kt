@@ -114,11 +114,32 @@ object Progression {
             dayIndex = dayIndex,
             date = today.toString(),
             exercises = program.days[dayIndex].slots.map { slot ->
-                val w = suggestedWeight(slot, sessions)?.let(::formatKg) ?: ""
                 val sets = ProgramGenerator.setsFor(program, slot, weekNumber(program, today))
-                DraftExercise(slot.exerciseId, List(sets) { DraftSet(weight = w) })
+                DraftExercise(slot.exerciseId, prefill(slot, sessions, sets))
             },
         )
+
+    /**
+     * Today's sets filled in from your previous workout of this exercise:
+     *  - same weight as last time → last time's reps for each set, so you just try to beat them;
+     *  - weight going up (or dropping after a stall) → the bottom of the rep range at the new weight;
+     *  - never done before → left blank.
+     * Nothing counts until you tick the set, so you only change what's different.
+     */
+    fun prefill(slot: Slot, sessions: List<Session>, setCount: Int): List<DraftSet> {
+        val weight = suggestedWeight(slot, sessions) ?: return List(setCount) { DraftSet() }
+        val last = lastLog(slot.exerciseId, sessions)
+        val w = formatKg(weight)
+        val sameWeight = last != null && last.sets.first().weightKg == weight
+        return List(setCount) { i ->
+            val reps = if (sameWeight) {
+                last!!.sets.getOrNull(i)?.reps ?: last.sets.last().reps
+            } else {
+                slot.repMin
+            }
+            DraftSet(weight = w, reps = reps.toString())
+        }
+    }
 
     /** Turns a finished draft into a session. Only ticked sets with numbers are kept. */
     fun toSession(program: Program, draft: Draft): Session {

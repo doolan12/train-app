@@ -189,4 +189,23 @@ class ProgressionTest {
         // Sets above the edited one never change.
         assertEquals(sets[0], out[0])
     }
+
+    @Test
+    fun newWorkoutRemembersLastTimesReps() {
+        // Same weight as last time: each set starts with last time's reps.
+        val history = listOf(session("2026-11-01", 0, 100.0 to 9, 100.0 to 8, 100.0 to 7))
+        val same = Progression.prefill(bench, history, 4)
+        assertEquals(List(4) { "100" }, same.map { it.weight })
+        assertEquals(listOf("9", "8", "7", "7"), same.map { it.reps })
+        assertTrue(same.none { it.done })
+
+        // Hit every rep: weight goes up and reps start at the bottom of the range.
+        val top = listOf(session("2026-11-01", 0, 100.0 to 10, 100.0 to 10, 100.0 to 10))
+        val up = Progression.prefill(bench, top, 3)
+        assertEquals(List(3) { "102.5" }, up.map { it.weight })
+        assertEquals(List(3) { bench.repMin.toString() }, up.map { it.reps })
+
+        // Never done: blank.
+        assertTrue(Progression.prefill(bench, emptyList(), 3).all { it.weight.isEmpty() && it.reps.isEmpty() })
+    }
 }
