@@ -478,7 +478,10 @@ private fun AddFoodScreen(
     var fsDialog by remember { mutableStateOf(false) }
     val uriHandler = androidx.compose.ui.platform.LocalUriHandler.current
 
+    val keyboard = androidx.compose.ui.platform.LocalSoftwareKeyboardController.current
     fun search() {
+        // Put the keyboard away so the results (and the bottom menu) can be seen.
+        keyboard?.hide()
         val q = query.trim()
         if (q.isEmpty() || loading) return
         loading = true
@@ -728,7 +731,7 @@ private fun QuickAction(icon: String, label: String, modifier: Modifier, onClick
 
 /** Short label for where a food came from. */
 private fun sourceTag(source: String): String = when {
-    source.contains("Australian", ignoreCase = true) || source.contains("AFCD", ignoreCase = true) -> "Australian"
+    source.contains("Australia", ignoreCase = true) || source.contains("AFCD", ignoreCase = true) -> "Australian"
     source.equals("Open Food Facts", ignoreCase = true) -> "Packaged"
     else -> source.replaceFirstChar { it.uppercase() }
 }

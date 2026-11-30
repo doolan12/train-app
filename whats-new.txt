@@ -1,4 +1,5 @@
 • The phone's Back button now goes back a screen instead of closing Forge. Back from a workout keeps it saved, with a Resume button.
 • Smarter week plan: full-body days are spread out between runs, never back to back.
 • Workouts: your set boxes are right under each exercise name. Tips, easier/harder and how-to are one tap away.
+• Food search: plain foods come first (banana before banana chips), the keyboard closes so you can see results, and Australian foods are tagged "Australian".
 • Garmin card shows whether it's connected, and setup steps if no data has arrived yet.

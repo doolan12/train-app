@@ -56,4 +56,11 @@ class AustralianFoodsTest {
         assertTrue(breast.protein100 in 18.0..26.0)
         assertTrue(breast.kcal100 in 80.0..140.0)
     }
+
+    @Test
+    fun plainFoodBeatsProcessed() {
+        fun f(n: String) = FoodItem(name = n, source = "Australia (FSANZ)", kcal100 = 100.0, protein100 = 1.0, fat100 = 0.0, carbs100 = 20.0)
+        val list = listOf(f("Banana chip"), f("Banana, frozen"), f("Banana, cavendish, peeled, raw"), f("Bread, banana"))
+        assertEquals("Banana, cavendish, peeled, raw", AustralianFoods.search(list, "banana").first().name)
+    }
 }

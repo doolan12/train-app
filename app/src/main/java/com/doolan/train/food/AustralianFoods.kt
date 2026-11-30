@@ -68,8 +68,18 @@ object AustralianFoods {
         }.sortedWith(compareBy({ it.second }, { it.first.name.length })).take(limit).map { it.first }
     }
 
-    private fun rank(name: String, w: List<String>): Int =
-        name.indexOf(w[0]) - if (name.startsWith(w[0])) 100 else 0
+    /**
+     * Lower is better. "Banana, cavendish, raw" beats "Banana chip" for "banana": the plain food
+     * (first part before the comma is exactly the word) comes first, and raw beats processed.
+     */
+    internal fun rank(name: String, w: List<String>): Int {
+        val head = name.substringBefore(',').trim()
+        var r = name.indexOf(w[0])
+        if (name.startsWith(w[0])) r -= 100
+        if (head == w[0] || head == w[0] + "s" || head == w.joinToString(" ")) r -= 100
+        if (name.contains("raw")) r -= 20
+        return r
+    }
 
     private val COOKED = listOf(
         "cooked", "baked", "grilled", "fried", "boiled", "roasted", "stewed", "microwaved", "steamed", "poached",

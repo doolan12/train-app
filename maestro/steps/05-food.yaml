@@ -14,7 +14,7 @@ appId: com.doolan.train
 - pressKey: Enter
 - takeScreenshot: 29-search-results
 - tapOn:
-    text: ".*[Bb]anana.*"
+    text: "Banana, cavendish.*"
     index: 0
     optional: true
 - takeScreenshot: 30-amount-dialog
