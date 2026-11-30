@@ -113,4 +113,16 @@ class WeekPlannerTest {
         assertEquals(listOf(1, 4), plan.sportDays)
         assertTrue(plan.notes.any { it.contains("Sport days") })
     }
+
+    @Test
+    fun legDayNotTheDayBeforeTheLongRun() {
+        val week = WeekPlanner.layout((0..6).toList(), 3, 3, listOf(true, false, true))
+        var lift = 0
+        week.forEachIndexed { d, k ->
+            if (k == SessionKind.LIFT) {
+                val legs = listOf(true, false, true)[lift++ % 3]
+                if (legs) assertTrue(week[(d + 1) % 7] != SessionKind.LONG_RUN)
+            }
+        }
+    }
 }

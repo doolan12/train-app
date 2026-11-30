@@ -21,7 +21,9 @@ class TrainingStore(context: Context) {
     private val json = Json { ignoreUnknownKeys = true }
     private val sessionList = ListSerializer(Session.serializer())
 
+    /** The weights programme, with your current running plan folded in so leg work fits around it. */
     fun loadProgram(): Program? = read("program.json") { json.decodeFromString(Program.serializer(), it) }
+        ?.let { com.doolan.train.training.ProgramGenerator.withRunning(it, loadRunProgram()) }
 
     fun saveProgram(p: Program?) = write("program.json", p?.let { json.encodeToString(Program.serializer(), it) })
 

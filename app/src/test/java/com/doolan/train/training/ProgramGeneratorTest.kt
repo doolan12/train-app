@@ -208,4 +208,31 @@ class ProgramGeneratorTest {
         assertTrue(Split.PUSH_PULL_LEGS in ProgramGenerator.splitsFor(3))
         assertEquals(listOf(Split.AUTO), ProgramGenerator.splitsFor(1))
     }
+
+    @Test
+    fun runningTrimsLegVolumeAndTapersBeforeARace() {
+        val start = LocalDate.of(2026, 11, 30)
+        val base = ProgramGenerator.generate(LiftGoal.HYPERTROPHY, 3, start)
+        val legAcc = base.days.flatMap { it.slots }.first { it.lowerBody && it.role != SlotRole.MAIN }
+        val legMain = base.days.flatMap { it.slots }.firstOrNull { it.lowerBody && it.role == SlotRole.MAIN }
+        val upper = base.days.flatMap { it.slots }.first { !it.lowerBody }
+        val plain = ProgramGenerator.setsFor(base, legAcc, 2)
+
+        val marathon = base.copy(options = base.options.copy(running = RunTarget.MARATHON, runKmPerWeek = 35.0))
+        assertEquals(ProgramGenerator.RunLoad.HIGH, ProgramGenerator.runLoad(marathon, 2))
+        assertEquals(maxOf(2, plain - 1), ProgramGenerator.setsFor(marathon, legAcc, 2))
+        legMain?.let { assertEquals(ProgramGenerator.setsFor(base, it, 2), ProgramGenerator.setsFor(marathon, it, 2)) }
+        assertEquals(ProgramGenerator.setsFor(base, upper, 2), ProgramGenerator.setsFor(marathon, upper, 2))
+        assertTrue(ProgramGenerator.runningNote(marathon, 2)!!.contains("leg"))
+
+        // Race at the end of week 3: week 3 tapers the legs.
+        val race = marathon.copy(options = marathon.options.copy(raceDate = start.plusDays(20).toString()))
+        assertEquals(ProgramGenerator.RunLoad.TAPER, ProgramGenerator.runLoad(race, 3))
+        assertTrue(ProgramGenerator.setsFor(race, legAcc, 3) <= (ProgramGenerator.setsFor(base, legAcc, 3) + 1) / 2)
+
+        val fiveK = base.copy(options = base.options.copy(running = RunTarget.FIVE_K, runKmPerWeek = 15.0))
+        assertEquals(ProgramGenerator.RunLoad.LOW, ProgramGenerator.runLoad(fiveK, 2))
+        assertEquals(plain, ProgramGenerator.setsFor(fiveK, legAcc, 2))
+        assertEquals(ProgramGenerator.RunLoad.NONE, ProgramGenerator.runLoad(base, 2))
+    }
 }

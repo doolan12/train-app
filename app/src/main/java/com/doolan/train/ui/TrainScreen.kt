@@ -2,6 +2,7 @@
 
 package com.doolan.train.ui
 
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.layout.size
 import androidx.compose.ui.draw.clip
 import androidx.compose.foundation.background
@@ -412,6 +413,9 @@ private fun ProgramHome(
                             fontWeight = FontWeight.Bold,
                         )
                         Text(scheme.note, style = MaterialTheme.typography.bodySmall)
+                        ProgramGenerator.runningNote(program, week)?.let {
+                            Text("🏃 $it", style = MaterialTheme.typography.bodySmall, fontWeight = FontWeight.SemiBold)
+                        }
                         if (!scheme.deload) {
                             Text(
                                 "Reps in reserve = how many more good reps you could have done when you stop the set.",
@@ -496,7 +500,13 @@ private fun SlotSummary(program: Program, week: Int, slot: Slot, sessions: List<
                 "$sets sets × ${slot.repMin}–${slot.repMax} reps · rest ${ProgramGenerator.restText(slot.restSec)}",
                 style = MaterialTheme.typography.bodySmall,
             )
-            technique?.let { Text(it, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.tertiary) }
+            if (slot.pair != null || slot.dropSet) {
+                Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                    if (slot.pair != null) TechniqueTag("SUPERSET", MaterialTheme.colorScheme.tertiary)
+                    if (slot.dropSet) TechniqueTag("DROP SET", MaterialTheme.colorScheme.error)
+                }
+            }
+            technique?.let { Text(it, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.tertiary, fontWeight = FontWeight.SemiBold) }
             Text(ProgramGenerator.why(slot), style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
             Variations.of(slot.exerciseId)?.let { v ->
                 Text(
@@ -598,6 +608,23 @@ private fun WorkoutScreen(
         itemsIndexed(draft.exercises) { i, ex ->
             val slot = Progression.slotFor(program, draft, i)
             val note = notes[ex.exerciseId] ?: ExerciseNote()
+            val label = SetTricks.label(draft.exercises, i)
+            if (label != null && label.endsWith("1")) {
+                val partner = draft.exercises.getOrNull(i + 1)?.let { repo.name(it.exerciseId) }
+                Text(
+                    "⚡ SUPERSET ${label.dropLast(1)}: ${repo.name(ex.exerciseId)} + ${partner ?: ""}. " +
+                        "One set of each back to back, then rest.",
+                    style = MaterialTheme.typography.labelLarge,
+                    fontWeight = FontWeight.Bold,
+                    color = MaterialTheme.colorScheme.onTertiary,
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(bottom = 6.dp)
+                        .clip(RoundedCornerShape(10.dp))
+                        .background(MaterialTheme.colorScheme.tertiary)
+                        .padding(horizontal = 12.dp, vertical = 8.dp),
+                )
+            }
             ExerciseCard(
                 program = program,
                 week = Progression.weekNumber(program, LocalDate.parse(draft.date)),
@@ -766,26 +793,58 @@ private fun ExerciseCard(
     val uriHandler = LocalUriHandler.current
     val last = Progression.lastLog(ex.exerciseId, sessions)
 
-    Card(Modifier.fillMaxWidth()) {
+    val ssColor = MaterialTheme.colorScheme.tertiary
+    val hasDrop = ex.sets.any { it.drop }
+    Card(
+        Modifier.fillMaxWidth(),
+        border = if (superset != null) androidx.compose.foundation.BorderStroke(2.dp, ssColor) else null,
+    ) {
         Column(Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-            Row(verticalAlignment = Alignment.CenterVertically) {
+            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                if (superset != null) {
+                    Box(
+                        Modifier.size(36.dp).clip(RoundedCornerShape(10.dp)).background(ssColor),
+                        contentAlignment = Alignment.Center,
+                    ) {
+                        Text(superset, color = MaterialTheme.colorScheme.onTertiary, fontWeight = FontWeight.Bold)
+                    }
+                }
                 Text(
-                    (superset?.let { "$it · " } ?: "") + repo.name(ex.exerciseId),
+                    repo.name(ex.exerciseId),
                     style = MaterialTheme.typography.titleMedium,
                     fontWeight = FontWeight.Bold,
                     modifier = Modifier.weight(1f),
                 )
-                if (canMoveUp) TextButton(onClick = { onMove(-1) }) { Text("↑") }
-                if (canMoveDown) TextButton(onClick = { onMove(1) }) { Text("↓") }
+            }
+            if (superset != null || hasDrop) {
+                Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                    if (superset != null) TechniqueTag("SUPERSET", ssColor)
+                    if (hasDrop) TechniqueTag("DROP SET", MaterialTheme.colorScheme.error)
+                }
+            }
+            if (superset != null) {
+                Text(
+                    if (superset.endsWith("1")) {
+                        "Do one set here, then go straight to ${superset.dropLast(1)}2 below with no rest. Rest after both."
+                    } else {
+                        "Do this straight after ${superset.dropLast(1)}1 above with no rest. Then rest and repeat."
+                    },
+                    style = MaterialTheme.typography.bodySmall, color = ssColor, fontWeight = FontWeight.SemiBold,
+                )
+            }
+            if (hasDrop) {
+                Text(
+                    "Drop set on the last set: as soon as it's done, take off about 20% and keep going until you can't do another good rep.",
+                    style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.error, fontWeight = FontWeight.SemiBold,
+                )
+            }
+            Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+                if (canMoveUp) TextButton(onClick = { onMove(-1) }) { Text("↑ Move up") }
+                if (canMoveDown) TextButton(onClick = { onMove(1) }) { Text("↓ Move down") }
+                Spacer(Modifier.weight(1f))
                 TextButton(onClick = onSwap) { Text("Swap") }
             }
             if (slot == null) Text("Added for today only.", style = MaterialTheme.typography.bodySmall)
-            if (superset != null) {
-                Text(
-                    "Superset: do one set here, then one set of the other exercise in this pair, then rest.",
-                    style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.tertiary,
-                )
-            }
             if (note.text.isNotBlank()) {
                 Text("Note: ${note.text}", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.tertiary)
             }
@@ -845,13 +904,35 @@ private fun ExerciseCard(
             var straight = 0
             ex.sets.forEachIndexed { si, s ->
                 if (!s.drop) straight++
-                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    Text(if (s.drop) "↓" else "$straight", Modifier.width(32.dp))
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    modifier = if (s.drop) {
+                        Modifier
+                            .clip(RoundedCornerShape(10.dp))
+                            .background(MaterialTheme.colorScheme.errorContainer.copy(alpha = 0.5f))
+                    } else {
+                        Modifier
+                    },
+                ) {
+                    if (s.drop) {
+                        Text(
+                            "DROP", Modifier.width(32.dp), style = MaterialTheme.typography.labelSmall,
+                            fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.error,
+                        )
+                    } else {
+                        Text("$straight", Modifier.width(32.dp))
+                    }
                     SmallNumberField(s.weight, { onSetChange(si, s.copy(weight = it)) }, "kg", true, Modifier.weight(1f))
                     SmallNumberField(s.reps, { onSetChange(si, s.copy(reps = it)) }, if (timed) "sec" else "reps", false, Modifier.weight(1f))
                     Checkbox(checked = s.done, onCheckedChange = { onSetChange(si, s.copy(done = it)) })
                 }
-                if (s.drop) Text("Drop set: lighter weight, straight after, no rest.", style = MaterialTheme.typography.labelSmall)
+                if (s.drop) {
+                    Text(
+                        "↑ Drop set: straight after the set above, no rest, about 20% lighter.",
+                        style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.error,
+                    )
+                }
                 if (s.done && !timed) RirChips(s.rir) { onSetChange(si, s.copy(rir = it)) }
                 Records.badge(ex.exerciseId, s, sessions, timed)?.let {
                     Text(it, color = MaterialTheme.colorScheme.tertiary, fontWeight = FontWeight.Bold, style = MaterialTheme.typography.labelLarge)
@@ -872,6 +953,17 @@ private fun ExerciseCard(
             }
         }
     }
+}
+
+@Composable
+private fun TechniqueTag(text: String, color: androidx.compose.ui.graphics.Color) {
+    Text(
+        text,
+        style = MaterialTheme.typography.labelSmall,
+        fontWeight = FontWeight.Bold,
+        color = androidx.compose.ui.graphics.Color.White,
+        modifier = Modifier.clip(RoundedCornerShape(6.dp)).background(color).padding(horizontal = 8.dp, vertical = 3.dp),
+    )
 }
 
 @Composable

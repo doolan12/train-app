@@ -136,6 +136,12 @@ object WeekPlanner {
             if (a == SessionKind.LIFT && b == SessionKind.LIFT) s += 4 // back-to-back lifting
             if (hard(a) && hard(b)) s += 6 // back-to-back hard runs
             if (a == SessionKind.LONG_RUN && d < 5) s += 2 // long run best at the weekend
+            val n2 = (d + 2) % 7
+            // Heavy legs need about 48 hours before a long run or a quality session.
+            if (a == SessionKind.LIFT && legs[d] && week[n] == SessionKind.LONG_RUN) s += 6
+            if (a == SessionKind.LIFT && legs[d] && week[n2] == SessionKind.LONG_RUN) s += 2
+            // Hard day hard, easy day easy: an easy run the day after legs flushes them out (small bonus).
+            if (a == SessionKind.LIFT && legs[d] && b == SessionKind.EASY_RUN) s -= 1
         }
         for (d in sport) {
             val k = week[d]

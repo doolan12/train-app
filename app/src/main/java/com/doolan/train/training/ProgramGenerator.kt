@@ -476,8 +476,52 @@ object ProgramGenerator {
         val base = if (w.extraSet && slot.role != SlotRole.MAIN) slot.sets + 1 else slot.sets
         // Recovery check: sore muscles get a set less, ones that barely felt it get one more.
         val adj = groupOf(slot.exerciseId)?.let { program.setAdjust[it.name] } ?: 0
-        return (base + adj).coerceIn(1, base + 2)
+        var sets = (base + adj).coerceIn(1, base + 2)
+        if (slot.lowerBody) {
+            when (runLoad(program, week)) {
+                // Race in the next 2 weeks: keep the legs fresh. Half the sets, keep the weight.
+                RunLoad.TAPER -> sets = max(1, ceil(sets / 2.0).toInt())
+                // Lots of running: one less set on the smaller leg exercises, the main lift stays.
+                RunLoad.HIGH -> if (slot.role != SlotRole.MAIN) sets = max(2, sets - 1)
+                RunLoad.LOW, RunLoad.NONE -> Unit
+            }
+        }
+        return sets
     }
+
+    enum class RunLoad { NONE, LOW, HIGH, TAPER }
+
+    /** How much your running should hold back leg training in a given weights week. */
+    fun runLoad(program: Program, week: Int): RunLoad {
+        val o = program.options
+        val target = o.running ?: return RunLoad.NONE
+        val race = o.raceDate?.let { runCatching { java.time.LocalDate.parse(it) }.getOrNull() }
+        if (race != null) {
+            val weekEnd = java.time.LocalDate.parse(program.startDate).plusWeeks(week.toLong()).minusDays(1)
+            val daysToRace = java.time.temporal.ChronoUnit.DAYS.between(weekEnd, race)
+            if (daysToRace in -6..14) return RunLoad.TAPER
+        }
+        val big = target == RunTarget.HALF || target == RunTarget.MARATHON
+        return if (big || o.runKmPerWeek >= 30) RunLoad.HIGH else RunLoad.LOW
+    }
+
+    /** One line explaining how running changes this week's weights, or null. */
+    fun runningNote(program: Program, week: Int): String? = when (runLoad(program, week)) {
+        RunLoad.NONE -> null
+        RunLoad.LOW -> "Running and lifting together: leg days are kept away from your hard and long runs."
+        RunLoad.HIGH -> "Adjusted for your ${program.options.running?.label} running: one less set on smaller leg " +
+            "exercises so your legs recover for runs. Upper body is unchanged. Leg days are kept at least 2 days before long runs."
+        RunLoad.TAPER -> "Race coming up: leg sets halved (same weight, fewer sets) and no leg drop sets, so you're fresh on race day."
+    }
+
+    /** Copies your running plan's details into the weights programme. */
+    fun withRunning(program: Program, run: RunProgram?): Program = program.copy(
+        options = program.options.copy(
+            running = run?.target,
+            runKmPerWeek = run?.weeks?.takeIf { it.isNotEmpty() }?.map { it.totalKm }?.average() ?: 0.0,
+            raceDate = run?.raceDate,
+        ),
+    )
 
     fun isDeloadWeek(week: Int): Boolean = week == 4 || week == 8
 

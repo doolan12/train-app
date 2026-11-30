@@ -67,6 +67,12 @@ data class ProgramOptions(
     val priority: List<MuscleGroup> = emptyList(),
     val avoid: List<Avoid> = emptyList(),
     val split: Split = Split.AUTO,
+    /** Your running plan, filled in from the Run tab so the weights can work around it. */
+    val running: RunTarget? = null,
+    /** Average planned running km a week. */
+    val runKmPerWeek: Double = 0.0,
+    /** ISO date of your race, if you have one. */
+    val raceDate: String? = null,
     /** Use supersets and drop sets to fit the work into shorter sessions. */
     val timeSavers: Boolean = true,
 )

@@ -130,7 +130,8 @@ object Progression {
                 val sets = ProgramGenerator.setsFor(program, slot, week)
                 var draftSets = prefill(slot, sessions, sets)
                 // No drop sets in an easy (deload) week.
-                if (slot.dropSet && !ProgramGenerator.isDeloadWeek(week)) {
+                val taper = slot.lowerBody && ProgramGenerator.runLoad(program, week) == ProgramGenerator.RunLoad.TAPER
+                if (slot.dropSet && !ProgramGenerator.isDeloadWeek(week) && !taper) {
                     draftSets = draftSets + SetTricks.dropSet(draftSets.last())
                 }
                 DraftExercise(slot.exerciseId, draftSets, slotIndex = index, group = slot.pair)

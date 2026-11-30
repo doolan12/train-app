@@ -139,13 +139,13 @@ fun WeekScreen(store: TrainingStore, profileStore: ProfileStore, onOpenTab: (Int
                     defaultLiftDays = program?.daysPerWeek ?: profileStore.loadProfile()?.trainingDays ?: 3,
                     canCancel = w != null,
                     onCancel = { planning = false },
-                    onCreate = { liftGoal, liftDays, runTarget, km, available, sport ->
+                    onCreate = { liftGoal, liftDays, runTarget, km, available, sport, liftOptions ->
                         val fit = WeekPlanner.fit(liftGoal != null, liftDays, runTarget != null, available.size)
                         if (fit.error == null) {
                             var newProgram = program
                             var newRunPlan = runPlan
                             if (liftGoal != null) {
-                                newProgram = ProgramGenerator.generate(liftGoal, fit.liftDays, today, program?.options ?: ProgramOptions(sessionMinutes = 60))
+                                newProgram = ProgramGenerator.generate(liftGoal, fit.liftDays, today, liftOptions)
                                 store.saveProgram(newProgram)
                                 store.saveDraft(null)
                             }
@@ -160,7 +160,7 @@ fun WeekScreen(store: TrainingStore, profileStore: ProfileStore, onOpenTab: (Int
                                 )
                                 store.saveRunProgram(newRunPlan)
                             }
-                            val legs = if (liftGoal != null) ProgramGenerator.legDays(fit.liftDays, program?.options?.split ?: com.doolan.train.training.Split.AUTO) else emptyList()
+                            val legs = if (liftGoal != null) ProgramGenerator.legDays(fit.liftDays, split) else emptyList()
                             val plan = WeekPlanner.build(
                                 available = available,
                                 fit = fit,
@@ -201,7 +201,7 @@ private fun WeekSetup(
     defaultLiftDays: Int,
     canCancel: Boolean,
     onCancel: () -> Unit,
-    onCreate: (LiftGoal?, Int, RunTarget?, Double, Set<Int>, Set<Int>) -> Unit,
+    onCreate: (LiftGoal?, Int, RunTarget?, Double, Set<Int>, Set<Int>, ProgramOptions) -> Unit,
 ) {
     val liftOptions = LiftGoal.entries.map { it.label } + "No weights"
     val runOptions = RunTarget.entries.map { it.label } + "No running"
@@ -213,6 +213,10 @@ private fun WeekSetup(
         )
     }
     var liftDays by rememberSaveable { mutableIntStateOf(defaultLiftDays.coerceIn(1, 6)) }
+    val baseOptions = program?.options ?: ProgramOptions(sessionMinutes = 60)
+    var minutes by rememberSaveable { mutableIntStateOf(baseOptions.sessionMinutes) }
+    var split by rememberSaveable { mutableStateOf(baseOptions.split) }
+    var timeSavers by rememberSaveable { mutableStateOf(baseOptions.timeSavers) }
     var runChoice by rememberSaveable {
         mutableIntStateOf(
             if (existing != null && existing.runsPerWeek == 0) RunTarget.entries.size
@@ -255,6 +259,31 @@ private fun WeekSetup(
         if (liftGoal != null) {
             Text("Lift days per week", style = MaterialTheme.typography.labelLarge)
             ChipRow((1..6).map { it.toString() }, liftDays - 1) { liftDays = it + 1 }
+
+            Text("Time per session", style = MaterialTheme.typography.labelLarge)
+            val minuteChoices = listOf(30, 45, 60, 75, 90)
+            ChipRow(minuteChoices.map { "$it min" }, minuteChoices.indexOf(minutes).coerceAtLeast(0)) { minutes = minuteChoices[it] }
+
+            val splits = ProgramGenerator.splitsFor(liftDays)
+            if (split !in splits) split = com.doolan.train.training.Split.AUTO
+            if (splits.size > 1) {
+                Text("Split", style = MaterialTheme.typography.labelLarge)
+                MultiChipRow(splits.map { it.label }, setOf(splits.indexOf(split))) { split = splits[it] }
+                Text(split.detail, style = MaterialTheme.typography.bodySmall)
+            }
+
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                androidx.compose.material3.Checkbox(checked = timeSavers, onCheckedChange = { timeSavers = it })
+                Text("Use supersets and drop sets to fit more in")
+            }
+            Text(
+                if (timeSavers) {
+                    "Shorter sessions get more supersets and drop sets, so you keep the work but cut the waiting."
+                } else {
+                    "Workouts that run over drop smaller exercises instead."
+                },
+                style = MaterialTheme.typography.bodySmall,
+            )
         }
 
         SectionTitle("Running")
@@ -336,7 +365,12 @@ private fun WeekSetup(
             style = MaterialTheme.typography.bodySmall,
         )
         Button(
-            onClick = { onCreate(liftGoal, liftDays, runTarget, weekly, available, sport) },
+            onClick = {
+                onCreate(
+                    liftGoal, liftDays, runTarget, weekly, available, sport,
+                    baseOptions.copy(sessionMinutes = minutes, split = split, timeSavers = timeSavers),
+                )
+            },
             enabled = fitError == null,
             modifier = Modifier.fillMaxWidth(),
         ) { Text("Create my week") }
