@@ -134,9 +134,12 @@ object TrackMath {
         }
     }
 
+    /** Fixes less sure than this (in metres) aren't used for distance. */
+    const val MAX_ACCURACY_M = 35f
+
     /** Whether a new GPS fix is good enough to keep (not a jump, poor accuracy or standing-still jitter). */
     fun accept(last: TrackPoint?, lat: Double, lng: Double, s: Int, accuracyM: Float?): Boolean {
-        if (accuracyM != null && accuracyM > 30f) return false
+        if (accuracyM != null && accuracyM > MAX_ACCURACY_M) return false
         if (last == null) return true
         val d = metres(last.lat, last.lng, lat, lng)
         val dt = max(1, s - last.s)

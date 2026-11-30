@@ -44,6 +44,7 @@ import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
@@ -533,7 +534,8 @@ private fun PlanMap(
     val tap by rememberUpdatedState(onTap)
     DisposableEffect(Unit) { onDispose { mapView?.onDetach() } }
     AndroidView(
-        modifier = modifier,
+        // The map draws outside its box unless clipped.
+        modifier = modifier.clipToBounds(),
         factory = { ctx ->
             Configuration.getInstance().apply {
                 userAgentValue = ctx.packageName
@@ -546,6 +548,7 @@ private fun PlanMap(
             MapView(ctx).apply {
                 setTileSource(TileSourceFactory.MAPNIK)
                 setMultiTouchControls(true)
+                zoomController.setVisibility(org.osmdroid.views.CustomZoomButtonsController.Visibility.NEVER)
                 controller.setZoom(15.0)
                 // Let the map take drags and pinches instead of the page scrolling.
                 setOnTouchListener { v, _ ->

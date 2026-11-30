@@ -64,6 +64,9 @@ data class RecState(
     val distanceKm: Double = 0.0,
     val offRoute: Boolean = false,
     val gpsWeak: Boolean = false,
+    /** Where the phone last said you are, and how sure it is (metres), even if the fix wasn't used. */
+    val here: LatLng? = null,
+    val accuracyM: Float? = null,
 )
 
 /**
@@ -157,9 +160,10 @@ object RunRecorder {
         if (s.status != RecStatus.RECORDING) return
         val sec = seconds()
         val last = s.rec.points.lastOrNull()
-        val weak = accuracy != null && accuracy > 30f
+        val weak = accuracy != null && accuracy > TrackMath.MAX_ACCURACY_M
+        val here = LatLng(lat, lng)
         if (!TrackMath.accept(if (gapNext) null else last, lat, lng, sec, accuracy)) {
-            _state.value = s.copy(seconds = sec, gpsWeak = weak)
+            _state.value = s.copy(seconds = sec, gpsWeak = weak, here = here, accuracyM = accuracy)
             return
         }
         val point = TrackPoint(
@@ -182,7 +186,10 @@ object RunRecorder {
             lastKmBuzz = km.toInt()
             buzz(context, longArrayOf(0, 150))
         }
-        _state.value = s.copy(rec = s.rec.copy(points = points), seconds = sec, distanceKm = km, offRoute = off, gpsWeak = weak)
+        _state.value = s.copy(
+            rec = s.rec.copy(points = points), seconds = sec, distanceKm = km, offRoute = off,
+            gpsWeak = weak, here = here, accuracyM = accuracy,
+        )
         if (points.size % 10 == 0) save(context)
         RecordingService.refresh(context)
     }

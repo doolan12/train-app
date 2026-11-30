@@ -65,7 +65,9 @@ import com.doolan.train.training.RunType
 import com.doolan.train.training.formatDuration
 import com.doolan.train.training.formatKm
 import kotlinx.coroutines.delay
+import androidx.compose.ui.draw.clipToBounds
 import org.osmdroid.config.Configuration
+import org.osmdroid.views.CustomZoomButtonsController
 import org.osmdroid.tileprovider.tilesource.TileSourceFactory
 import org.osmdroid.util.BoundingBox
 import org.osmdroid.util.GeoPoint
@@ -89,12 +91,20 @@ fun paceText(secPerKm: Int?): String =
  * otherwise it zooms once to fit everything.
  */
 @Composable
-fun RunMap(lines: List<MapLine>, modifier: Modifier, startMarker: LatLng? = null, followLast: Boolean = false) {
+fun RunMap(
+    lines: List<MapLine>,
+    modifier: Modifier,
+    startMarker: LatLng? = null,
+    followLast: Boolean = false,
+    here: LatLng? = null,
+) {
     var mapView by remember { mutableStateOf<MapView?>(null) }
     var fitted by remember { mutableStateOf(false) }
     DisposableEffect(Unit) { onDispose { mapView?.onDetach() } }
+    val hereColour = MaterialTheme.colorScheme.primary.toArgb()
     AndroidView(
-        modifier = modifier,
+        // The map draws outside its box unless clipped.
+        modifier = modifier.clipToBounds(),
         factory = { ctx ->
             Configuration.getInstance().apply {
                 userAgentValue = ctx.packageName
@@ -108,6 +118,7 @@ fun RunMap(lines: List<MapLine>, modifier: Modifier, startMarker: LatLng? = null
             MapView(ctx).apply {
                 setTileSource(TileSourceFactory.MAPNIK)
                 setMultiTouchControls(true)
+                zoomController.setVisibility(CustomZoomButtonsController.Visibility.NEVER)
                 setOnTouchListener { v, _ ->
                     v.parent?.requestDisallowInterceptTouchEvent(true)
                     false
@@ -136,9 +147,20 @@ fun RunMap(lines: List<MapLine>, modifier: Modifier, startMarker: LatLng? = null
                     },
                 )
             }
+            here?.let { h ->
+                // A dot where you are now.
+                map.overlays.add(
+                    org.osmdroid.views.overlay.Polygon(map).apply {
+                        points = org.osmdroid.views.overlay.Polygon.pointsAsCircle(GeoPoint(h.lat, h.lng), 8.0)
+                        fillPaint.color = hereColour
+                        outlinePaint.color = android.graphics.Color.WHITE
+                        outlinePaint.strokeWidth = 4f
+                    },
+                )
+            }
             val all = lines.flatMap { it.points }
             if (followLast) {
-                (lines.firstOrNull()?.points?.lastOrNull() ?: all.firstOrNull())
+                (here ?: lines.firstOrNull()?.points?.lastOrNull() ?: all.firstOrNull())
                     ?.let { map.controller.setCenter(GeoPoint(it.lat, it.lng)) }
             } else if (!fitted && all.size >= 2) {
                 val box = BoundingBox.fromGeoPoints(all.map { GeoPoint(it.lat, it.lng) })
@@ -222,8 +244,38 @@ fun RecordRunScreen(
 
     fun begin() = RunRecorder.start(context, title, plannedKm, week, runIndex, type, follow)
 
+    // Warm the GPS up as soon as the screen opens, so it's ready when you press Start.
+    var warmFix by remember { mutableStateOf<LatLng?>(null) }
+    var warmAccuracy by remember { mutableStateOf<Float?>(null) }
+    var permissionTick by remember { mutableIntStateOf(0) }
+    DisposableEffect(state.status == RecStatus.IDLE, permissionTick) {
+        val client = com.google.android.gms.location.LocationServices.getFusedLocationProviderClient(context)
+        val callback = object : com.google.android.gms.location.LocationCallback() {
+            override fun onLocationResult(result: com.google.android.gms.location.LocationResult) {
+                result.lastLocation?.let {
+                    warmFix = LatLng(it.latitude, it.longitude)
+                    warmAccuracy = if (it.hasAccuracy()) it.accuracy else null
+                }
+            }
+        }
+        if (state.status == RecStatus.IDLE && hasLocation(context)) {
+            runCatching {
+                @Suppress("MissingPermission")
+                client.requestLocationUpdates(
+                    com.google.android.gms.location.LocationRequest.Builder(
+                        com.google.android.gms.location.Priority.PRIORITY_HIGH_ACCURACY, 1000,
+                    ).build(),
+                    callback,
+                    android.os.Looper.getMainLooper(),
+                )
+            }
+        }
+        onDispose { client.removeLocationUpdates(callback) }
+    }
+
     val permission = rememberLauncherForActivityResult(ActivityResultContracts.RequestMultiplePermissions()) { result ->
         if (result[Manifest.permission.ACCESS_FINE_LOCATION] == true) {
+            permissionTick++
             begin()
         } else {
             error = "Recording needs precise location. Allow it when Android asks (\"While using the app\" is fine)."
@@ -273,9 +325,21 @@ fun RecordRunScreen(
                     Text("Off route! Head back to the orange line.", Modifier.padding(12.dp), fontWeight = FontWeight.Bold)
                 }
             }
-            if (state.gpsWeak && state.status == RecStatus.RECORDING) {
-                Text("GPS signal is weak here, so distance may lag a little.", style = MaterialTheme.typography.bodySmall)
+            val accuracy = if (state.status == RecStatus.IDLE) warmAccuracy else state.accuracyM
+            val fix = if (state.status == RecStatus.IDLE) warmFix else state.here ?: warmFix
+            val gpsText = when {
+                state.status == RecStatus.IDLE && !hasLocation(context) -> "Tap Start and allow location to begin."
+                fix == null -> "Waiting for GPS… This can take up to a minute, faster outside with a clear view of the sky."
+                accuracy != null && accuracy > TrackMath.MAX_ACCURACY_M ->
+                    "GPS is weak (±${accuracy.roundToInt()} m). Distance starts counting once it's within ±${TrackMath.MAX_ACCURACY_M.roundToInt()} m. Head outside if you're indoors."
+                else -> "GPS ready ✓" + (accuracy?.let { " (±${it.roundToInt()} m)" } ?: "")
             }
+            Text(
+                gpsText,
+                style = MaterialTheme.typography.bodySmall,
+                fontWeight = FontWeight.SemiBold,
+                color = if (gpsText.startsWith("GPS ready")) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.tertiary,
+            )
 
             when (state.status) {
                 RecStatus.IDLE -> Button(
@@ -284,6 +348,7 @@ fun RecordRunScreen(
                         if (hasLocation(context)) {
                             begin()
                         } else {
+                            // First time: ask for location, then start.
                             val perms = mutableListOf(
                                 Manifest.permission.ACCESS_FINE_LOCATION,
                                 Manifest.permission.ACCESS_COARSE_LOCATION,
@@ -323,6 +388,7 @@ fun RecordRunScreen(
                 modifier = Modifier.fillMaxWidth().height(300.dp),
                 startMarker = runLine.firstOrNull() ?: route.firstOrNull(),
                 followLast = true,
+                here = if (state.status == RecStatus.IDLE) warmFix else state.here ?: warmFix,
             )
             Text(
                 "Keeps recording with the screen off. You'll feel a short buzz at every kilometre" +
