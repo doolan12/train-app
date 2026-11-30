@@ -2,6 +2,7 @@
 
 package com.doolan.train.ui
 
+import androidx.compose.material.icons.filled.Settings
 import android.Manifest
 import android.os.Build
 import androidx.activity.compose.rememberLauncherForActivityResult
