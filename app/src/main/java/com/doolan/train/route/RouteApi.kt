@@ -28,7 +28,8 @@ class RouteException(message: String) : Exception(message)
 /** Plans running loops with OpenRouteService (free key). */
 object RouteApi {
     const val SIGNUP_URL = "https://openrouteservice.org/dev/#/signup"
-    private const val URL_FOOT = "https://api.openrouteservice.org/v2/directions/foot-walking/geojson"
+    // OpenRouteService moved from api.openrouteservice.org (switched off 28 Sep 2026) to api.heigit.org.
+    private const val URL_FOOT = "https://api.heigit.org/openrouteservice/v2/directions/foot-walking/geojson"
     private const val TIMEOUT_MS = 30_000
 
     /** Close enough: within this share of the distance asked for. */
@@ -128,6 +129,7 @@ object RouteApi {
         return when {
             code == 401 || code == 403 -> "The route service didn't accept your key. Check it in Route settings."
             code == 429 -> "You've used today's free routes. Try again tomorrow."
+            code == 410 || code == 404 -> "The route service has moved. Update the app to the latest version."
             message?.contains("routable point", ignoreCase = true) == true ->
                 "Your start point isn't near a footpath or road the map knows. Move a little and try again."
             message != null -> "The route service said: $message"
