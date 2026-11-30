@@ -72,6 +72,18 @@ class TrainingStore(context: Context) {
 
     fun saveSegments(list: List<Segment>) = write("segments.json", json.encodeToString(segmentList, list))
 
+    private val noteMap = kotlinx.serialization.builtins.MapSerializer(
+        kotlinx.serialization.serializer<String>(),
+        com.doolan.train.training.ExerciseNote.serializer(),
+    )
+
+    /** Your notes per exercise, and which exercises are held for time. */
+    fun loadNotes(): Map<String, com.doolan.train.training.ExerciseNote> =
+        read("notes.json") { json.decodeFromString(noteMap, it) } ?: emptyMap()
+
+    fun saveNotes(map: Map<String, com.doolan.train.training.ExerciseNote>) =
+        write("notes.json", json.encodeToString(noteMap, map))
+
     fun loadWeekPlan(): WeekPlan? = read("week_plan.json") { json.decodeFromString(WeekPlan.serializer(), it) }
 
     fun saveWeekPlan(p: WeekPlan?) = write("week_plan.json", p?.let { json.encodeToString(WeekPlan.serializer(), it) })

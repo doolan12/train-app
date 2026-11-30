@@ -24,10 +24,19 @@ object Progression {
     fun suggestion(slot: Slot, sessions: List<Session>): Suggestion? {
         val history = sessions.filter { !ProgramGenerator.isDeloadWeek(it.week) }
             .mapNotNull { s -> s.exercises.firstOrNull { it.exerciseId == slot.exerciseId && it.sets.isNotEmpty() } }
-        val last = history.lastOrNull() ?: lastLog(slot.exerciseId, sessions) ?: return null
+            .map(::straight)
+        val last = history.lastOrNull() ?: lastLog(slot.exerciseId, sessions)?.let(::straight) ?: return null
         val working = last.sets.first().weightKg
         if (hitTopOfRange(slot, last)) {
             return Suggestion(working + slot.incrementKg, "You hit every rep last time, so +${formatKg(slot.incrementKg)} kg.")
+        }
+        // Autoregulation: if you noted 4+ reps left on average, the weight was too light.
+        val rirs = last.sets.mapNotNull { it.rir }
+        if (rirs.size >= (last.sets.size + 1) / 2 && rirs.average() >= 4 && working > 0) {
+            return Suggestion(
+                working + slot.incrementKg,
+                "Last time felt easy (about ${rirs.average().toInt()} reps left), so +${formatKg(slot.incrementKg)} kg.",
+            )
         }
         if (stalled(slot, history)) {
             val step = if (slot.incrementKg > 0) slot.incrementKg / 2 else 1.25
@@ -42,6 +51,9 @@ object Progression {
     }
 
     fun suggestedWeight(slot: Slot, sessions: List<Session>): Double? = suggestion(slot, sessions)?.weightKg
+
+    /** The main working sets only (drop sets left out), so they don't drag progress decisions down. */
+    private fun straight(e: ExerciseLog): ExerciseLog = e.copy(sets = e.sets.filter { !it.drop }.ifEmpty { e.sets })
 
     /** The same weight 3 sessions running, never reaching the top of the range, and no more total reps. */
     fun stalled(slot: Slot, history: List<ExerciseLog>): Boolean {
@@ -80,7 +92,7 @@ object Progression {
         return sets.mapIndexed { j, s ->
             when {
                 j == index -> new
-                j < index || s.done -> s
+                j < index || s.done || s.drop != new.drop -> s
                 else -> s.copy(
                     weight = if (new.weight != old.weight && (s.weight.isBlank() || s.weight == old.weight)) new.weight else s.weight,
                     reps = if (new.reps != old.reps && (s.reps.isBlank() || s.reps == old.reps)) new.reps else s.reps,
@@ -113,11 +125,18 @@ object Progression {
         Draft(
             dayIndex = dayIndex,
             date = today.toString(),
-            exercises = program.days[dayIndex].slots.map { slot ->
+            exercises = program.days[dayIndex].slots.mapIndexed { index, slot ->
                 val sets = ProgramGenerator.setsFor(program, slot, weekNumber(program, today))
-                DraftExercise(slot.exerciseId, prefill(slot, sessions, sets))
+                DraftExercise(slot.exerciseId, prefill(slot, sessions, sets), slotIndex = index)
             },
+            startedAt = java.time.LocalDateTime.now().withNano(0).toString(),
         )
+
+    /** The programme slot for draft exercise [i] (null for an exercise added just for today). */
+    fun slotFor(program: Program, draft: Draft, i: Int): Slot? {
+        val ex = draft.exercises.getOrNull(i) ?: return null
+        return program.days[draft.dayIndex].slots.getOrNull(ex.slotIndex ?: i)
+    }
 
     /**
      * Today's sets filled in from your previous workout of this exercise:
@@ -142,24 +161,43 @@ object Progression {
     }
 
     /** Turns a finished draft into a session. Only ticked sets with numbers are kept. */
-    fun toSession(program: Program, draft: Draft): Session {
+    /**
+     * Turns a finished draft into a session. Only ticked sets with numbers are kept.
+     * [timedIds] are exercises held for time, where the "reps" box holds seconds and no weight is needed.
+     */
+    fun toSession(
+        program: Program,
+        draft: Draft,
+        timedIds: Set<String> = emptySet(),
+        now: java.time.LocalDateTime = java.time.LocalDateTime.now(),
+    ): Session {
         val day = program.days[draft.dayIndex]
+        val week = weekNumber(program, LocalDate.parse(draft.date))
         val logs = draft.exercises.mapIndexedNotNull { i, ex ->
-            val slot = day.slots.getOrNull(i) ?: return@mapIndexedNotNull null
+            val slot = slotFor(program, draft, i)
+            val timed = ex.exerciseId in timedIds
             val sets = ex.sets.mapNotNull { s ->
-                val w = s.weight.toDoubleOrNull()
+                val w = s.weight.toDoubleOrNull() ?: if (timed) 0.0 else null
                 val r = s.reps.toIntOrNull()
-                if (s.done && w != null && r != null && r > 0) SetLog(w, r) else null
+                if (s.done && w != null && r != null && r > 0) SetLog(w, r, s.rir.toIntOrNull(), s.drop) else null
             }
-            val target = ProgramGenerator.setsFor(program, slot, weekNumber(program, LocalDate.parse(draft.date)))
-            if (sets.isEmpty()) null else ExerciseLog(ex.exerciseId, target, slot.repMin, slot.repMax, sets)
+            if (sets.isEmpty()) return@mapIndexedNotNull null
+            if (slot == null) {
+                ExerciseLog(ex.exerciseId, sets.size, 8, 12, sets, timed)
+            } else {
+                ExerciseLog(ex.exerciseId, ProgramGenerator.setsFor(program, slot, week), slot.repMin, slot.repMax, sets, timed)
+            }
         }
+        val minutes = draft.startedAt?.let {
+            runCatching { java.time.Duration.between(java.time.LocalDateTime.parse(it), now).toMinutes().toInt() }.getOrNull()
+        }?.takeIf { it in 1..600 }
         return Session(
             date = draft.date,
             dayIndex = draft.dayIndex,
             dayName = day.name,
-            week = weekNumber(program, LocalDate.parse(draft.date)),
+            week = week,
             exercises = logs,
+            minutes = minutes,
         )
     }
 }

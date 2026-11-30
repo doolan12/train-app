@@ -37,6 +37,7 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBar
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
@@ -71,6 +72,12 @@ import com.doolan.train.training.Progression
 import com.doolan.train.training.Session
 import com.doolan.train.training.Slot
 import com.doolan.train.training.formatKg
+import com.doolan.train.training.ExerciseNote
+import com.doolan.train.training.Plates
+import com.doolan.train.training.Records
+import com.doolan.train.training.SetTricks
+import com.doolan.train.gym.RestTimer
+import androidx.compose.ui.platform.LocalContext
 import java.time.LocalDate
 
 @Composable
@@ -79,6 +86,9 @@ fun TrainScreen(store: TrainingStore, profileStore: ProfileStore, repo: Exercise
     var sessions by remember { mutableStateOf(store.loadSessions()) }
     var draft by remember { mutableStateOf(store.loadDraft()) }
     var changingProgram by remember { mutableStateOf(false) }
+    var notes by remember { mutableStateOf(store.loadNotes()) }
+    val context = LocalContext.current
+    LaunchedEffect(Unit) { RestTimer.restore(context) }
     val today = LocalDate.now()
 
     val p = program
@@ -116,6 +126,12 @@ fun TrainScreen(store: TrainingStore, profileStore: ProfileStore, repo: Exercise
                     draft = d,
                     sessions = sessions,
                     repo = repo,
+                    notes = notes,
+                    onNoteChange = { id, note ->
+                        val nn = if (note.text.isBlank() && !note.timed) notes - id else notes + (id to note)
+                        notes = nn
+                        store.saveNotes(nn)
+                    },
                     onDraftChange = { nd ->
                         draft = nd
                         store.saveDraft(nd)
@@ -125,7 +141,8 @@ fun TrainScreen(store: TrainingStore, profileStore: ProfileStore, repo: Exercise
                         store.saveProgram(np)
                     },
                     onFinish = {
-                        val s = Progression.toSession(p, d)
+                        RestTimer.stop(context)
+                        val s = Progression.toSession(p, d, notes.filterValues { it.timed }.keys)
                         if (s.exercises.isNotEmpty()) {
                             val all = sessions + s
                             sessions = all
@@ -135,6 +152,7 @@ fun TrainScreen(store: TrainingStore, profileStore: ProfileStore, repo: Exercise
                         store.saveDraft(null)
                     },
                     onDiscard = {
+                        RestTimer.stop(context)
                         draft = null
                         store.saveDraft(null)
                     },
@@ -439,13 +457,20 @@ private fun WorkoutScreen(
     draft: Draft,
     sessions: List<Session>,
     repo: ExerciseRepo,
+    notes: Map<String, ExerciseNote>,
+    onNoteChange: (String, ExerciseNote) -> Unit,
     onDraftChange: (Draft) -> Unit,
     onProgramChange: (Program) -> Unit,
     onFinish: () -> Unit,
     onDiscard: () -> Unit,
 ) {
     val day = program.days[draft.dayIndex]
+    val context = LocalContext.current
     var swapIndex by remember { mutableStateOf<Int?>(null) }
+    var adding by remember { mutableStateOf(false) }
+    var plateFor by remember { mutableStateOf<Double?>(null) }
+    var showPlates by remember { mutableStateOf(false) }
+    var noteFor by remember { mutableStateOf<String?>(null) }
     var confirmFinish by remember { mutableStateOf(false) }
     var confirmDiscard by remember { mutableStateOf(false) }
 
@@ -455,19 +480,21 @@ private fun WorkoutScreen(
 
     /** Swaps exercise [i] for [newId] today and in the programme, with a fresh suggested weight. */
     fun swapTo(i: Int, newId: String) {
-        val slot = day.slots.getOrNull(i)
+        val slot = Progression.slotFor(program, draft, i)
+        val slotIndex = draft.exercises[i].slotIndex ?: i
         updateExercise(i) { e ->
             val sets = slot?.let { Progression.prefill(it.copy(exerciseId = newId), sessions, e.sets.size) }
                 ?: e.sets.map { DraftSet() }
-            DraftExercise(newId, sets)
+            e.copy(exerciseId = newId, sets = sets)
         }
+        if (slot == null) return
         onProgramChange(
             program.copy(
                 days = program.days.mapIndexed { di, dd ->
                     if (di != draft.dayIndex) {
                         dd
                     } else {
-                        dd.copy(slots = dd.slots.mapIndexed { si, s -> if (si == i) s.copy(exerciseId = newId) else s })
+                        dd.copy(slots = dd.slots.mapIndexed { si, s -> if (si == slotIndex) s.copy(exerciseId = newId) else s })
                     }
                 },
             ),
@@ -479,6 +506,7 @@ private fun WorkoutScreen(
         contentPadding = PaddingValues(16.dp),
         verticalArrangement = Arrangement.spacedBy(12.dp),
     ) {
+        item { WorkoutTopBar(draft.startedAt) }
         item {
             Text(
                 "Each exercise has an easier and a harder version. ${Variations.WHEN_EASIER} ${Variations.WHEN_HARDER}",
@@ -489,15 +517,46 @@ private fun WorkoutScreen(
         val upperDay = day.slots.any { !it.lowerBody }
         item { RoutineCard(Stretching.workoutWarmUp(lowerDay, upperDay)) }
         itemsIndexed(draft.exercises) { i, ex ->
+            val slot = Progression.slotFor(program, draft, i)
+            val note = notes[ex.exerciseId] ?: ExerciseNote()
             ExerciseCard(
                 program = program,
                 week = Progression.weekNumber(program, LocalDate.parse(draft.date)),
                 ex = ex,
-                slot = day.slots.getOrNull(i),
+                slot = slot,
                 sessions = sessions,
                 repo = repo,
+                note = note,
+                superset = SetTricks.label(draft.exercises, i),
+                canMoveUp = i > 0,
+                canMoveDown = i < draft.exercises.size - 1,
                 onSetChange = { si, s ->
+                    val before = ex.sets.getOrNull(si)
                     updateExercise(i) { e -> e.copy(sets = Progression.fillDown(e.sets, si, s)) }
+                    if (before != null && !before.done && s.done) {
+                        // In a superset, rest only after the last exercise of the round.
+                        val next = draft.exercises.getOrNull(i + 1)
+                        val midSuperset = ex.group != null && next?.group == ex.group
+                        if (!midSuperset) RestTimer.start(context, slot?.restSec ?: 90)
+                    }
+                },
+                onAddDrop = {
+                    updateExercise(i) { e ->
+                        val last = e.sets.lastOrNull { !it.drop } ?: e.sets.lastOrNull()
+                        if (last == null) e else e.copy(sets = e.sets + SetTricks.dropSet(last))
+                    }
+                },
+                onPlates = { kg ->
+                    plateFor = kg
+                    showPlates = true
+                },
+                onNotes = { noteFor = ex.exerciseId },
+                onMove = { by -> onDraftChange(draft.copy(exercises = SetTricks.move(draft.exercises, i, by))) },
+                onSuperset = { onDraftChange(draft.copy(exercises = SetTricks.toggleSuperset(draft.exercises, i))) },
+                onRemoveExercise = if (slot == null) {
+                    { onDraftChange(draft.copy(exercises = draft.exercises.filterIndexed { j, _ -> j != i })) }
+                } else {
+                    null
                 },
                 onAddSet = {
                     updateExercise(i) { e ->
@@ -512,12 +571,36 @@ private fun WorkoutScreen(
                 onSwapTo = { id -> swapTo(i, id) },
             )
         }
+        item {
+            OutlinedButton(onClick = { adding = true }, modifier = Modifier.fillMaxWidth()) { Text("+ Add an exercise for today") }
+        }
+        item {
+            OutlinedButton(onClick = { plateFor = null; showPlates = true }, modifier = Modifier.fillMaxWidth()) { Text("Plate calculator") }
+        }
         item { RoutineCard(Stretching.workoutCoolDown(lowerDay, upperDay)) }
         item {
             Button(onClick = { confirmFinish = true }, modifier = Modifier.fillMaxWidth()) { Text("Finish workout") }
         }
         item {
             OutlinedButton(onClick = { confirmDiscard = true }, modifier = Modifier.fillMaxWidth()) { Text("Discard workout") }
+        }
+    }
+
+    if (adding) {
+        AddExerciseDialog(repo, onDismiss = { adding = false }) { id ->
+            adding = false
+            val last = Progression.lastLog(id, sessions)
+            val sets = List(3) {
+                DraftSet(weight = last?.sets?.firstOrNull()?.weightKg?.let(::formatKg) ?: "", reps = last?.sets?.firstOrNull()?.reps?.toString() ?: "")
+            }
+            onDraftChange(draft.copy(exercises = draft.exercises + DraftExercise(id, sets, slotIndex = -1)))
+        }
+    }
+    if (showPlates) PlateDialog(plateFor) { showPlates = false }
+    noteFor?.let { id ->
+        NotesDialog(repo.name(id), notes[id] ?: ExerciseNote(), onDismiss = { noteFor = null }) {
+            onNoteChange(id, it)
+            noteFor = null
         }
     }
 
@@ -535,7 +618,8 @@ private fun WorkoutScreen(
 
     if (confirmFinish) {
         val ticked = draft.exercises.sumOf { e ->
-            e.sets.count { it.done && it.weight.toDoubleOrNull() != null && (it.reps.toIntOrNull() ?: 0) > 0 }
+            val timed = notes[e.exerciseId]?.timed == true
+            e.sets.count { it.done && (timed || it.weight.toDoubleOrNull() != null) && (it.reps.toIntOrNull() ?: 0) > 0 }
         }
         AlertDialog(
             onDismissRequest = { confirmFinish = false },
@@ -583,7 +667,17 @@ private fun ExerciseCard(
     slot: Slot?,
     sessions: List<Session>,
     repo: ExerciseRepo,
+    note: ExerciseNote,
+    superset: String?,
+    canMoveUp: Boolean,
+    canMoveDown: Boolean,
     onSetChange: (Int, DraftSet) -> Unit,
+    onAddDrop: () -> Unit,
+    onPlates: (Double?) -> Unit,
+    onNotes: () -> Unit,
+    onMove: (Int) -> Unit,
+    onSuperset: () -> Unit,
+    onRemoveExercise: (() -> Unit)?,
     onAddSet: () -> Unit,
     onRemoveSet: () -> Unit,
     onSwap: () -> Unit,
@@ -597,12 +691,18 @@ private fun ExerciseCard(
         Column(Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Text(
-                    repo.name(ex.exerciseId),
+                    (superset?.let { "$it · " } ?: "") + repo.name(ex.exerciseId),
                     style = MaterialTheme.typography.titleMedium,
                     fontWeight = FontWeight.Bold,
                     modifier = Modifier.weight(1f),
                 )
+                if (canMoveUp) TextButton(onClick = { onMove(-1) }) { Text("↑") }
+                if (canMoveDown) TextButton(onClick = { onMove(1) }) { Text("↓") }
                 TextButton(onClick = onSwap) { Text("Swap") }
+            }
+            if (slot == null) Text("Added for today only.", style = MaterialTheme.typography.bodySmall)
+            if (note.text.isNotBlank()) {
+                Text("Note: ${note.text}", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.tertiary)
             }
             if (slot != null) {
                 val scheme = ProgramGenerator.week(program, week)
@@ -650,23 +750,40 @@ private fun ExerciseCard(
                 }
             }
 
+            val timed = note.timed
             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 Text("Set", Modifier.width(32.dp), style = MaterialTheme.typography.labelMedium)
-                Text("Weight (kg)", Modifier.weight(1f), style = MaterialTheme.typography.labelMedium)
-                Text("Reps", Modifier.weight(1f), style = MaterialTheme.typography.labelMedium)
+                Text(if (timed) "Extra kg (optional)" else "Weight (kg)", Modifier.weight(1f), style = MaterialTheme.typography.labelMedium)
+                Text(if (timed) "Seconds" else "Reps", Modifier.weight(1f), style = MaterialTheme.typography.labelMedium)
                 Text("Done", style = MaterialTheme.typography.labelMedium)
             }
+            var straight = 0
             ex.sets.forEachIndexed { si, s ->
+                if (!s.drop) straight++
                 Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    Text("${si + 1}", Modifier.width(32.dp))
+                    Text(if (s.drop) "↓" else "$straight", Modifier.width(32.dp))
                     SmallNumberField(s.weight, { onSetChange(si, s.copy(weight = it)) }, "kg", true, Modifier.weight(1f))
-                    SmallNumberField(s.reps, { onSetChange(si, s.copy(reps = it)) }, "reps", false, Modifier.weight(1f))
+                    SmallNumberField(s.reps, { onSetChange(si, s.copy(reps = it)) }, if (timed) "sec" else "reps", false, Modifier.weight(1f))
                     Checkbox(checked = s.done, onCheckedChange = { onSetChange(si, s.copy(done = it)) })
+                }
+                if (s.drop) Text("Drop set: lighter weight, straight after, no rest.", style = MaterialTheme.typography.labelSmall)
+                if (s.done && !timed) RirChips(s.rir) { onSetChange(si, s.copy(rir = it)) }
+                Records.badge(ex.exerciseId, s, sessions, timed)?.let {
+                    Text(it, color = MaterialTheme.colorScheme.tertiary, fontWeight = FontWeight.Bold, style = MaterialTheme.typography.labelLarge)
                 }
             }
             Row {
-                TextButton(onClick = onAddSet) { Text("+ Add set") }
-                if (ex.sets.size > 1) TextButton(onClick = onRemoveSet) { Text("− Remove set") }
+                TextButton(onClick = onAddSet) { Text("+ Set") }
+                if (ex.sets.size > 1) TextButton(onClick = onRemoveSet) { Text("− Set") }
+                if (!timed) TextButton(onClick = onAddDrop) { Text("+ Drop set") }
+            }
+            Row {
+                TextButton(onClick = onNotes) { Text(if (note.text.isBlank()) "Add note" else "Edit note") }
+                if (Plates.usesBar(repo.get(ex.exerciseId))) {
+                    TextButton(onClick = { onPlates(ex.sets.firstOrNull()?.weight?.toDoubleOrNull()) }) { Text("Plates") }
+                }
+                if (canMoveDown) TextButton(onClick = onSuperset) { Text(if (superset != null) "Superset ✓" else "Superset with next") }
+                onRemoveExercise?.let { TextButton(onClick = it) { Text("Remove") } }
             }
         }
     }

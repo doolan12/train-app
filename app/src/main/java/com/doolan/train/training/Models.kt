@@ -91,7 +91,15 @@ data class Program(
 )
 
 @Serializable
-data class SetLog(val weightKg: Double, val reps: Int)
+data class SetLog(
+    val weightKg: Double,
+    /** Reps, or seconds for a timed hold like a plank. */
+    val reps: Int,
+    /** Reps you had left in the tank, if you noted it. */
+    val rir: Int? = null,
+    /** A drop set: lighter weight straight after the set before. */
+    val drop: Boolean = false,
+)
 
 @Serializable
 data class ExerciseLog(
@@ -100,6 +108,8 @@ data class ExerciseLog(
     val repMin: Int,
     val repMax: Int,
     val sets: List<SetLog>,
+    /** Held for time (seconds) instead of counted reps. */
+    val timed: Boolean = false,
 )
 
 @Serializable
@@ -110,20 +120,38 @@ data class Session(
     val dayName: String,
     val week: Int,
     val exercises: List<ExerciseLog>,
+    /** How long the workout took. */
+    val minutes: Int? = null,
 )
 
 /** A workout in progress. Fields are kept as typed text so nothing is lost mid-edit. */
 @Serializable
-data class DraftSet(val weight: String = "", val reps: String = "", val done: Boolean = false)
+data class DraftSet(
+    val weight: String = "",
+    val reps: String = "",
+    val done: Boolean = false,
+    /** Reps left in the tank: "" (not noted), "0" … "4" (4 means 4 or more). */
+    val rir: String = "",
+    val drop: Boolean = false,
+)
 
 @Serializable
-data class DraftExercise(val exerciseId: String, val sets: List<DraftSet>)
+data class DraftExercise(
+    val exerciseId: String,
+    val sets: List<DraftSet>,
+    /** Which programme exercise this is (so the list can be reordered); -1 = added just for today. */
+    val slotIndex: Int? = null,
+    /** Exercises with the same group number are a superset, done back to back. */
+    val group: Int? = null,
+)
 
 @Serializable
 data class Draft(
     val dayIndex: Int,
     val date: String,
     val exercises: List<DraftExercise>,
+    /** When the workout started (local date-time), for the workout timer. */
+    val startedAt: String? = null,
 )
 
 /** 60.0 -> "60", 62.5 -> "62.5" */

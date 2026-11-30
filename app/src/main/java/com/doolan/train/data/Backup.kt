@@ -53,12 +53,16 @@ object Backup {
         "tracks.json" to ListSerializer(com.doolan.train.track.Track.serializer()),
         "routes.json" to ListSerializer(com.doolan.train.route.SavedRoute.serializer()),
         "segments.json" to ListSerializer(com.doolan.train.track.Segment.serializer()),
+        "notes.json" to kotlinx.serialization.builtins.MapSerializer(
+            kotlinx.serialization.serializer<String>(),
+            com.doolan.train.training.ExerciseNote.serializer(),
+        ),
     )
 
     private val PREFS = listOf("train_prefs", "food_prefs", "reminder_prefs")
 
     /** Settings left out of backups: your private USDA key. */
-    val EXCLUDED: Map<String, Set<String>> = mapOf("food_prefs" to setOf("usda_key"))
+    val EXCLUDED: Map<String, Set<String>> = mapOf("food_prefs" to setOf("usda_key", "fatsecret_key", "fatsecret_secret"))
 
     // ---- Android side ----
 

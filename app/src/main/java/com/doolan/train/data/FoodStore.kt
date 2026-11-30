@@ -27,6 +27,17 @@ class FoodStore(context: Context) {
         }
     }
 
+    /** fatsecret OAuth 1.0 Consumer Key and Secret. Kept on this phone only. */
+    var fatSecretKey: String
+        get() = prefs.getString("fatsecret_key", "") ?: ""
+        set(v) { prefs.edit().putString("fatsecret_key", v.trim()).apply() }
+
+    var fatSecretSecret: String
+        get() = prefs.getString("fatsecret_secret", "") ?: ""
+        set(v) { prefs.edit().putString("fatsecret_secret", v.trim()).apply() }
+
+    val hasFatSecret: Boolean get() = fatSecretKey.isNotBlank() && fatSecretSecret.isNotBlank()
+
     var usdaKey: String
         get() = prefs.getString("usda_key", "") ?: ""
         set(v) { prefs.edit().putString("usda_key", v.trim()).apply() }

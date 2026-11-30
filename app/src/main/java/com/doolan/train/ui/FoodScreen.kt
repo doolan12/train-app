@@ -51,6 +51,8 @@ import com.doolan.train.data.FoodStore
 import com.doolan.train.data.ProfileStore
 import com.doolan.train.data.TrainingStore
 import com.doolan.train.food.AustralianFoods
+import com.doolan.train.food.FatSecret
+import com.doolan.train.food.FatSecretException
 import com.doolan.train.food.FoodApi
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
@@ -303,6 +305,8 @@ private fun AddFoodScreen(
     var chosen by remember { mutableStateOf<FoodItem?>(null) }
     var manual by remember { mutableStateOf(false) }
     var keyDialog by remember { mutableStateOf(false) }
+    var fsDialog by remember { mutableStateOf(false) }
+    val uriHandler = androidx.compose.ui.platform.LocalUriHandler.current
 
     fun search() {
         val q = query.trim()
@@ -314,13 +318,23 @@ private fun AddFoodScreen(
             val au = withContext(Dispatchers.Default) { AustralianFoods.search(AustralianFoods.load(context), q) }
             results = au
             coroutineScope {
-                val usda = async { runCatching { FoodApi.searchUsda(q, foodStore.usdaKey) } }
+                val useFs = foodStore.hasFatSecret
+                val fs = async {
+                    if (useFs) runCatching { FatSecret.search(q, foodStore.fatSecretKey, foodStore.fatSecretSecret) } else null
+                }
+                // fatsecret already includes the USDA foods, so USDA is only used without it.
+                val usda = async { if (useFs) Result.success(emptyList()) else runCatching { FoodApi.searchUsda(q, foodStore.usdaKey) } }
                 val off = async { runCatching { FoodApi.searchOpenFoodFacts(q) } }
+                val f = fs.await()
                 val u = usda.await()
                 val o = off.await()
-                results = au + o.getOrDefault(emptyList()) + u.getOrDefault(emptyList())
+                results = au + f?.getOrDefault(emptyList()).orEmpty() + o.getOrDefault(emptyList()) + u.getOrDefault(emptyList())
                 message = when {
-                    u.isFailure && o.isFailure && au.isEmpty() ->
+                    f != null && f.isFailure && results.isNullOrEmpty() ->
+                        (f.exceptionOrNull() as? FatSecretException)?.message
+                            ?: "Couldn't reach fatsecret. Check your internet."
+                    f != null && f.exceptionOrNull() is FatSecretException -> f.exceptionOrNull()!!.message
+                    (f == null || f.isFailure) && u.isFailure && o.isFailure && au.isEmpty() ->
                         "No Australian match, and the online databases couldn't be reached. Check your internet."
                     u.isFailure && (u.exceptionOrNull() as? FoodApiException)?.code.let { it == 403 || it == 429 } ->
                         "USDA search limit reached for now. Add your own free key (below) for more searches."
@@ -422,14 +436,27 @@ private fun AddFoodScreen(
                 }
                 item {
                     Text(
-                        AustralianFoods.CREDIT + " Other foods: Open Food Facts and USDA FoodData Central.",
+                        AustralianFoods.CREDIT + " Other foods: " +
+                            (if (foodStore.hasFatSecret) "fatsecret and Open Food Facts." else "Open Food Facts and USDA FoodData Central."),
                         style = MaterialTheme.typography.labelSmall,
                         modifier = Modifier.padding(top = 8.dp),
                     )
                 }
+                if (foodStore.hasFatSecret) {
+                    item {
+                        TextButton(onClick = { uriHandler.openUri(FatSecret.CREDIT_URL) }) { Text(FatSecret.CREDIT) }
+                    }
+                }
                 item {
-                    TextButton(onClick = { keyDialog = true }) {
-                        Text(if (foodStore.usdaKey.isBlank()) "Using USDA's shared demo key. Add your own free key" else "USDA key added. Change it")
+                    TextButton(onClick = { fsDialog = true }) {
+                        Text(if (foodStore.hasFatSecret) "fatsecret keys added. Change them" else "Add your fatsecret keys")
+                    }
+                }
+                if (!foodStore.hasFatSecret) {
+                    item {
+                        TextButton(onClick = { keyDialog = true }) {
+                            Text(if (foodStore.usdaKey.isBlank()) "Using USDA's shared demo key. Add your own free key" else "USDA key added. Change it")
+                        }
                     }
                 }
             }
@@ -455,6 +482,18 @@ private fun AddFoodScreen(
             onSave = { food ->
                 manual = false
                 chosen = food
+            },
+        )
+    }
+    if (fsDialog) {
+        FatSecretKeyDialog(
+            key = foodStore.fatSecretKey,
+            secret = foodStore.fatSecretSecret,
+            onDismiss = { fsDialog = false },
+            onSave = { k, s ->
+                foodStore.fatSecretKey = k
+                foodStore.fatSecretSecret = s
+                fsDialog = false
             },
         )
     }
@@ -590,6 +629,36 @@ private fun numberBox(label: String, value: String, unit: String, onChange: (Str
         singleLine = true,
         keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
         modifier = Modifier.fillMaxWidth(),
+    )
+}
+
+@Composable
+private fun FatSecretKeyDialog(key: String, secret: String, onDismiss: () -> Unit, onSave: (String, String) -> Unit) {
+    var k by remember { mutableStateOf(key) }
+    var s by remember { mutableStateOf(secret) }
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        title = { Text("fatsecret keys") },
+        text = {
+            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                Text(
+                    "On the fatsecret API key page, copy the two OAuth 1.0 keys: the Consumer Key and the " +
+                        "Consumer Secret. (The OAuth 2.0 ones won't work from a phone.) They're stored only on " +
+                        "this phone and left out of backups. Clear both boxes to stop using fatsecret.",
+                    style = MaterialTheme.typography.bodySmall,
+                )
+                OutlinedTextField(
+                    value = k, onValueChange = { k = it.trim() },
+                    label = { Text("Consumer Key") }, singleLine = true, modifier = Modifier.fillMaxWidth(),
+                )
+                OutlinedTextField(
+                    value = s, onValueChange = { s = it.trim() },
+                    label = { Text("Consumer Secret") }, singleLine = true, modifier = Modifier.fillMaxWidth(),
+                )
+            }
+        },
+        confirmButton = { TextButton(onClick = { onSave(k, s) }) { Text("Save") } },
+        dismissButton = { TextButton(onClick = onDismiss) { Text("Cancel") } },
     )
 }
 
