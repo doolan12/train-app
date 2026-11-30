@@ -200,14 +200,15 @@ fun RouteScreen(km: Double, title: String, onBack: () -> Unit) {
                         Text("Make a route from here")
                     }
                 } else {
-                    RouteMap(r, Modifier.fillMaxWidth().height(380.dp))
                     Text(
                         "${formatKm(r.distanceKm)} km loop" + (r.climbM?.let { " · about $it m of climbing" } ?: ""),
                         style = MaterialTheme.typography.titleMedium,
                     )
                     if (abs(r.distanceKm - km) / km > RouteApi.CLOSE_ENOUGH) {
                         Text(
-                            "That's a bit off ${formatKm(km)} km. Try another, or adjust at the end of your run.",
+                            "That's the closest loop found to ${formatKm(km)} km. Tap Try another for a different loop, " +
+                                if (r.distanceKm < km) "or run the extra ${formatKm(km - r.distanceKm)} km at the end."
+                                else "or it's fine to finish ${formatKm(r.distanceKm - km)} km over.",
                             style = MaterialTheme.typography.bodySmall,
                         )
                     }
@@ -230,6 +231,8 @@ fun RouteScreen(km: Double, title: String, onBack: () -> Unit) {
                             Text("I've moved")
                         }
                     }
+                    RouteMap(r, Modifier.fillMaxWidth().height(320.dp))
+                    Text("Pinch and drag the map to look around.", style = MaterialTheme.typography.labelSmall)
                 }
                 status?.let { Text(it, style = MaterialTheme.typography.bodySmall) }
                 error?.let { WarningText(it) }

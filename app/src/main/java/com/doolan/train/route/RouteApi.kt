@@ -33,22 +33,30 @@ object RouteApi {
     private const val TIMEOUT_MS = 30_000
 
     /** Close enough: within this share of the distance asked for. */
-    const val CLOSE_ENOUGH = 0.08
+    const val CLOSE_ENOUGH = 0.04
+
+    /** Most requests for one loop (each adjusts the length asked for). Well inside the 2,000-a-day free limit. */
+    const val MAX_TRIES = 4
 
     private val json = Json { ignoreUnknownKeys = true }
 
     /**
      * A loop of about [km] from [start]. Each [seed] gives a different loop.
-     * OpenRouteService's loops often come out longer or shorter than asked, so if the first one
-     * is more than [CLOSE_ENOUGH] off, it asks once more with the length adjusted and keeps the closer one.
+     * OpenRouteService's loops often come out shorter or longer than asked (4.2 km for 5 km is common),
+     * so it keeps asking with the length scaled by how far off the last one was, up to [MAX_TRIES]
+     * times, and returns the closest loop.
      */
     suspend fun loop(start: LatLng, km: Double, seed: Int, apiKey: String): Route {
-        val first = request(start, km * 1000, seed, apiKey)
-        if (abs(first.distanceKm - km) / km <= CLOSE_ENOUGH) return first
-        val second = runCatching {
-            request(start, adjustedLengthM(km, first.distanceKm, km * 1000), seed, apiKey)
-        }.getOrNull() ?: return first
-        return if (abs(second.distanceKm - km) < abs(first.distanceKm - km)) second else first
+        var askM = km * 1000
+        var best = request(start, askM, seed, apiKey)
+        var last = best
+        repeat(MAX_TRIES - 1) {
+            if (abs(best.distanceKm - km) / km <= CLOSE_ENOUGH) return best
+            askM = adjustedLengthM(km, last.distanceKm, askM)
+            last = runCatching { request(start, askM, seed, apiKey) }.getOrNull() ?: return best
+            if (abs(last.distanceKm - km) < abs(best.distanceKm - km)) best = last
+        }
+        return best
     }
 
     private suspend fun request(start: LatLng, lengthM: Double, seed: Int, apiKey: String): Route =
