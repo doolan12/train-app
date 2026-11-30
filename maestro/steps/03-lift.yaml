@@ -18,7 +18,6 @@ appId: com.doolan.train
     text: "reps"
     index: 0
 - inputText: "8"
-- hideKeyboard
 - takeScreenshot: 14-set-filled
 - tapOn:
     checked: false

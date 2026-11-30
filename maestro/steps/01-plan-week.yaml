@@ -15,14 +15,15 @@ appId: com.doolan.train
 - tapOn:
     text: "Marathon"
     optional: true
-- tapOn:
-    text: "How far you run in a normal week now"
-    optional: true
+- scrollUntilVisible:
+    element: "How far you run in a normal week now"
+    direction: DOWN
+- tapOn: "How far you run in a normal week now"
 - inputText: "20"
-- hideKeyboard
+- tapOn: "Running"
 - takeScreenshot: 03-plan-running
 - scrollUntilVisible:
-    element: "Soccer or other sport (optional)"
+    element: "Soccer or other sport.*"
     direction: DOWN
     optional: true
 - takeScreenshot: 04-plan-days
