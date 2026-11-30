@@ -152,7 +152,7 @@ object WeekPlanner {
             if (k == SessionKind.EASY_RUN) s += 3
             if (hard(before)) s += 5 // tired legs going into sport
             if (before == SessionKind.LIFT && legs[(d + 6) % 7]) s += 4
-            if (hard(after)) s += 6 // still recovering from sport
+            if (hard(after)) s += 12 // still recovering from sport
             if (after == SessionKind.LIFT && legs[(d + 1) % 7]) s += 3
         }
         return s
