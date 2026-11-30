@@ -1,6 +1,7 @@
 package com.doolan.train.data
 
 import android.content.Context
+import com.doolan.train.track.Track
 import com.doolan.train.training.Draft
 import com.doolan.train.training.Program
 import com.doolan.train.training.RunLog
@@ -47,6 +48,13 @@ class TrainingStore(context: Context) {
     fun loadWeights(): List<WeightLog> = read("weights.json") { json.decodeFromString(weightList, it) } ?: emptyList()
 
     fun saveWeights(list: List<WeightLog>) = write("weights.json", json.encodeToString(weightList, list))
+
+    private val trackList = ListSerializer(Track.serializer())
+
+    /** GPS recordings of runs, linked from RunLog.trackId. */
+    fun loadTracks(): List<Track> = read("tracks.json") { json.decodeFromString(trackList, it) } ?: emptyList()
+
+    fun saveTracks(list: List<Track>) = write("tracks.json", json.encodeToString(trackList, list))
 
     fun loadWeekPlan(): WeekPlan? = read("week_plan.json") { json.decodeFromString(WeekPlan.serializer(), it) }
 

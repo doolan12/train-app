@@ -61,6 +61,10 @@ data class RunLog(
     val plannedKm: Double,
     val distanceKm: Double,
     val durationSec: Int,
+    /** The GPS recording of this run, if it was recorded in the app. */
+    val trackId: String? = null,
+    /** Metres climbed (recorded runs). */
+    val climbM: Int? = null,
 )
 
 /** 5.0 -> "5", 3.25 -> "3.3" (one decimal place) */

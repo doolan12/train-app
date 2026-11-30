@@ -55,18 +55,78 @@ import androidx.compose.material3.DatePicker
 import androidx.compose.material3.DatePickerDialog
 import androidx.compose.material3.SelectableDates
 import androidx.compose.material3.rememberDatePickerState
+import androidx.compose.runtime.collectAsState
+import androidx.compose.ui.platform.LocalContext
+import com.doolan.train.route.LatLng
+import com.doolan.train.track.RecStatus
+import com.doolan.train.track.Recording
+import com.doolan.train.track.RunRecorder
+import com.doolan.train.track.Track
 import java.time.Instant
 import java.time.LocalDate
 import java.time.ZoneOffset
 import java.time.format.DateTimeFormatter
 
+/** What to record: a planned run (with week and position) or an extra run. */
+data class RecordTarget(
+    val title: String,
+    val plannedKm: Double?,
+    val week: Int?,
+    val runIndex: Int?,
+    val type: RunType,
+    val follow: List<LatLng> = emptyList(),
+)
+
 @Composable
 fun RunScreen(store: TrainingStore) {
+    val context = LocalContext.current
     var plan by remember { mutableStateOf(store.loadRunProgram()) }
     var runs by remember { mutableStateOf(store.loadRuns()) }
+    var tracks by remember { mutableStateOf(store.loadTracks()) }
     var changing by remember { mutableStateOf(false) }
     var routeFor by remember { mutableStateOf<PlannedRun?>(null) }
+    var recordFor by remember { mutableStateOf<RecordTarget?>(null) }
+    var viewing by remember { mutableStateOf<RunLog?>(null) }
+    var unfinished by remember { mutableStateOf(RunRecorder.unfinished(context)) }
+    val recording by RunRecorder.state.collectAsState()
     val today = LocalDate.now()
+
+    /** Saves a finished recording to the log and opens its map. */
+    fun saveRecording(rec: Recording) {
+        val (log, track) = recordingToLog(rec)
+        runs = runs + log
+        store.saveRuns(runs)
+        tracks = tracks + track
+        store.saveTracks(tracks)
+        val p = plan
+        if (p != null && (log.type == RunType.TIME_TRIAL || log.type == RunType.RACE)) {
+            val np = p.copy(fitnessKm = log.distanceKm, fitnessSec = log.durationSec)
+            store.saveRunProgram(np)
+            plan = np
+        }
+        recordFor = null
+        viewing = log
+    }
+
+    viewing?.let { log ->
+        RunDetailScreen(log, tracks.firstOrNull { it.id == log.trackId }, tracks) { viewing = null }
+        return
+    }
+    val target = recordFor
+    if (target != null || recording.status != RecStatus.IDLE) {
+        RecordRunScreen(
+            title = target?.title ?: "",
+            plannedKm = target?.plannedKm,
+            week = target?.week,
+            runIndex = target?.runIndex,
+            type = target?.type,
+            follow = target?.follow ?: emptyList(),
+            onFinished = { saveRecording(it) },
+            onBack = { recordFor = null },
+        )
+        // While recording, this screen stays up; other tabs still work and the run keeps going.
+        return
+    }
 
     routeFor?.let { run ->
         RouteScreen(km = run.distanceKm, title = run.type.label) { routeFor = null }
@@ -102,6 +162,19 @@ fun RunScreen(store: TrainingStore) {
                 RunHome(
                     plan = p,
                     runs = runs,
+                    tracks = tracks,
+                    unfinished = unfinished,
+                    onSaveUnfinished = {
+                        unfinished?.let { saveRecording(it) }
+                        RunRecorder.discardUnfinished(context)
+                        unfinished = null
+                    },
+                    onDiscardUnfinished = {
+                        RunRecorder.discardUnfinished(context)
+                        unfinished = null
+                    },
+                    onRecord = { recordFor = it },
+                    onView = { viewing = it },
                     today = today,
                     onLog = { log ->
                         val all = runs + log
@@ -123,6 +196,10 @@ fun RunScreen(store: TrainingStore) {
                         val all = runs - log
                         runs = all
                         store.saveRuns(all)
+                        log.trackId?.let { id ->
+                            tracks = tracks.filter { it.id != id }
+                            store.saveTracks(tracks)
+                        }
                     },
                     onChange = { changing = true },
                     onMap = { routeFor = it },
@@ -318,6 +395,12 @@ internal fun WarningText(text: String) {
 private fun RunHome(
     plan: RunProgram,
     runs: List<RunLog>,
+    tracks: List<Track>,
+    unfinished: Recording?,
+    onSaveUnfinished: () -> Unit,
+    onDiscardUnfinished: () -> Unit,
+    onRecord: (RecordTarget) -> Unit,
+    onView: (RunLog) -> Unit,
     today: LocalDate,
     onLog: (RunLog) -> Unit,
     onSetFitness: (Double, Int) -> Unit,
@@ -339,6 +422,7 @@ private fun RunHome(
         contentPadding = PaddingValues(16.dp),
         verticalArrangement = Arrangement.spacedBy(12.dp),
     ) {
+        unfinished?.let { rec -> item { UnfinishedRunCard(rec, onSaveUnfinished, onDiscardUnfinished) } }
         item {
             Column {
                 Text("${plan.target.label} plan · ${plan.runsPerWeek} runs a week", style = MaterialTheme.typography.titleMedium)
@@ -428,10 +512,19 @@ private fun RunHome(
                 },
                 log = log,
                 onLog = { logging = i },
+                onRecord = { onRecord(RecordTarget(run.type.label, run.distanceKm, week.week, i, run.type)) },
+                onView = { log?.let(onView) },
                 onMap = { onMap(run) },
                 onDelete = { log?.let(onDeleteLog) },
             )
         }
+        item {
+            OutlinedButton(
+                onClick = { onRecord(RecordTarget("Extra run", null, null, null, RunType.EASY)) },
+                modifier = Modifier.fillMaxWidth(),
+            ) { Text("Record a run that's not in the plan") }
+        }
+        item { PersonalBestsCard(tracks, runs) }
         item {
             OutlinedButton(onClick = onChange, modifier = Modifier.fillMaxWidth()) { Text("Change running plan") }
         }
@@ -473,6 +566,8 @@ private fun RunCard(
     pace: String?,
     log: RunLog?,
     onLog: () -> Unit,
+    onRecord: () -> Unit,
+    onView: () -> Unit,
     onMap: () -> Unit,
     onDelete: () -> Unit,
 ) {
@@ -502,9 +597,11 @@ private fun RunCard(
                     )
                     TextButton(onClick = onDelete) { Text("Undo") }
                 }
+                if (log.trackId != null) TextButton(onClick = onView) { Text("View map and splits") }
             } else {
+                Button(onClick = onRecord, modifier = Modifier.fillMaxWidth()) { Text("Record run with GPS") }
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    Button(onClick = onLog) { Text("Log run") }
+                    OutlinedButton(onClick = onLog) { Text("Type it in") }
                     OutlinedButton(onClick = onMap) { Text("Map a route") }
                 }
             }

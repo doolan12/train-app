@@ -18,6 +18,7 @@ import java.util.Locale
 import kotlin.math.abs
 import kotlin.math.roundToInt
 
+@kotlinx.serialization.Serializable
 data class LatLng(val lat: Double, val lng: Double)
 
 /** A loop that starts and finishes at the same place. */
