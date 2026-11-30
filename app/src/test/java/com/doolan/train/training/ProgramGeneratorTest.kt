@@ -145,4 +145,52 @@ class ProgramGeneratorTest {
         assertEquals(Experience.INTERMEDIATE, p.options.experience)
         assertEquals(90, p.days[0].slots[0].restSec)
     }
+
+    @Test
+    fun shortSessionsUseSupersetsAndDropSetsBeforeCuttingExercises() {
+        val start = LocalDate.of(2026, 11, 30)
+        val quick = ProgramGenerator.generate(LiftGoal.HYPERTROPHY, 3, start, ProgramOptions(sessionMinutes = 45))
+        val plain = ProgramGenerator.generate(LiftGoal.HYPERTROPHY, 3, start, ProgramOptions(sessionMinutes = 45, timeSavers = false))
+        quick.days.forEach { d ->
+            assertTrue("${d.name}: ${ProgramGenerator.estimateMinutes(d)} min", ProgramGenerator.estimateMinutes(d) <= 45)
+            // Main lifts are never supersetted.
+            assertTrue(d.slots.filter { it.role == SlotRole.MAIN }.all { it.pair == null })
+            // Superset partners sit next to each other and train different muscles.
+            d.slots.mapNotNull { it.pair }.distinct().forEach { p ->
+                val idx = d.slots.indices.filter { d.slots[it].pair == p }
+                assertEquals(2, idx.size)
+                assertEquals(idx[0] + 1, idx[1])
+                val g = idx.map { ProgramGenerator.groupOf(d.slots[it].exerciseId) }
+                assertTrue(g[0] == null || g[1] == null || g[0] != g[1])
+            }
+        }
+        assertTrue(quick.days.any { d -> d.slots.any { it.pair != null } })
+        // Time savers keep more exercises than plain trimming.
+        assertTrue(quick.days.sumOf { it.slots.size } >= plain.days.sumOf { it.slots.size })
+        assertTrue(plain.days.all { d -> d.slots.none { it.pair != null || it.dropSet } })
+    }
+
+    @Test
+    fun longSessionsDontNeedTimeSavers() {
+        val p = ProgramGenerator.generate(LiftGoal.HYPERTROPHY, 3, LocalDate.of(2026, 11, 30), ProgramOptions(sessionMinutes = 90))
+        assertTrue(p.days.all { d -> d.slots.none { it.pair != null || it.dropSet } })
+    }
+
+    @Test
+    fun strengthGetsNoDropSets() {
+        val p = ProgramGenerator.generate(LiftGoal.STRENGTH, 3, LocalDate.of(2026, 11, 30), ProgramOptions(sessionMinutes = 45))
+        assertTrue(p.days.all { d -> d.slots.none { it.dropSet } })
+    }
+
+    @Test
+    fun draftCarriesSupersetsAndDropSets() {
+        val start = LocalDate.of(2026, 11, 30)
+        val p = ProgramGenerator.generate(LiftGoal.HYPERTROPHY, 3, start, ProgramOptions(sessionMinutes = 45))
+        val di = p.days.indexOfFirst { d -> d.slots.any { it.dropSet } }.takeIf { it >= 0 } ?: return
+        val draft = Progression.newDraft(p, di, emptyList(), start)
+        p.days[di].slots.forEachIndexed { i, slot ->
+            assertEquals(slot.pair, draft.exercises[i].group)
+            assertEquals(slot.dropSet, draft.exercises[i].sets.last().drop)
+        }
+    }
 }

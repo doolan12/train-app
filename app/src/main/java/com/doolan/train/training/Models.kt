@@ -58,6 +58,8 @@ data class ProgramOptions(
     val sessionMinutes: Int = 75,
     val priority: List<MuscleGroup> = emptyList(),
     val avoid: List<Avoid> = emptyList(),
+    /** Use supersets and drop sets to fit the work into shorter sessions. */
+    val timeSavers: Boolean = true,
 )
 
 /** One exercise in a programme day, with its sets, rep range and weight step. */
@@ -74,6 +76,10 @@ data class Slot(
     val restSec: Int = 90,
     /** Gets extra sets because it trains a priority muscle. */
     val priority: Boolean = false,
+    /** Superset number within the day: slots with the same number are done back to back, then one rest. */
+    val pair: Int? = null,
+    /** Finish the last set with a drop set (lighter weight, straight away, to failure). */
+    val dropSet: Boolean = false,
 )
 
 @Serializable

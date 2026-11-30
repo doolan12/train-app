@@ -126,8 +126,14 @@ object Progression {
             dayIndex = dayIndex,
             date = today.toString(),
             exercises = program.days[dayIndex].slots.mapIndexed { index, slot ->
-                val sets = ProgramGenerator.setsFor(program, slot, weekNumber(program, today))
-                DraftExercise(slot.exerciseId, prefill(slot, sessions, sets), slotIndex = index)
+                val week = weekNumber(program, today)
+                val sets = ProgramGenerator.setsFor(program, slot, week)
+                var draftSets = prefill(slot, sessions, sets)
+                // No drop sets in an easy (deload) week.
+                if (slot.dropSet && !ProgramGenerator.isDeloadWeek(week)) {
+                    draftSets = draftSets + SetTricks.dropSet(draftSets.last())
+                }
+                DraftExercise(slot.exerciseId, draftSets, slotIndex = index, group = slot.pair)
             },
             startedAt = java.time.LocalDateTime.now().withNano(0).toString(),
         )

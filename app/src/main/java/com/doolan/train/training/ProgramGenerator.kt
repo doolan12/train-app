@@ -241,8 +241,19 @@ object ProgramGenerator {
     }
 
     /** About how many minutes a normal week's session takes: 6 minutes warming up, then each set plus its rest. */
+    /**
+     * Rough session length: about 40 s per set plus rest. A superset round is both exercises
+     * back to back with one rest. A drop set adds about 30 s.
+     */
     fun estimateMinutes(day: WorkoutDay): Int {
-        val seconds = day.slots.sumOf { s -> s.sets * (s.restSec + 40) }
+        var seconds = 0
+        day.slots.filter { it.pair == null }.forEach { s -> seconds += s.sets * (s.restSec + 40) }
+        day.slots.filter { it.pair != null }.groupBy { it.pair }.values.forEach { group ->
+            val rounds = group.minOf { it.sets }
+            seconds += rounds * (group.maxOf { it.restSec } + 40 * group.size)
+            group.forEach { s -> seconds += (s.sets - rounds) * (s.restSec + 40) }
+        }
+        seconds += day.slots.count { it.dropSet } * 30
         return 6 + ceil(seconds / 60.0).toInt()
     }
 
@@ -286,7 +297,7 @@ object ProgramGenerator {
         }
 
         // 3. Fit each day into the session length.
-        days = days.map { fitToTime(it, options.sessionMinutes) }
+        days = days.map { fitToTime(it, options.sessionMinutes, goal, options.timeSavers) }
 
         return Program(
             goal = goal,
@@ -322,8 +333,15 @@ object ProgramGenerator {
     }
 
     /** Trims a day that would run over: first non-priority extras, then sets on smaller exercises. */
-    fun fitToTime(day: WorkoutDay, minutes: Int): WorkoutDay {
+    fun fitToTime(day: WorkoutDay, minutes: Int, goal: LiftGoal = LiftGoal.HYPERTROPHY, timeSavers: Boolean = true): WorkoutDay {
         var d = day
+        // Short on time? Keep the work and cut the waiting: supersets first, then drop sets.
+        if (timeSavers) {
+            while (estimateMinutes(d) > minutes) d = addSuperset(d) ?: break
+            if (goal != LiftGoal.STRENGTH) {
+                while (estimateMinutes(d) > minutes) d = addDropSet(d) ?: break
+            }
+        }
         while (estimateMinutes(d) > minutes) {
             val accessories = d.slots.filter { it.role == SlotRole.ACCESSORY && !it.priority }
             if (accessories.size > 1) {
@@ -337,6 +355,51 @@ object ProgramGenerator {
             d = d.copy(slots = d.slots.map { if (it === trim) it.copy(sets = it.sets - 1) else it })
         }
         return d
+    }
+
+    /**
+     * Pairs two exercises that don't use the same muscles (e.g. chest with back, or calves with arms),
+     * so one rests while the other works. Smaller exercises are paired first; the main lift is never
+     * paired. Returns null if nothing more can be paired.
+     */
+    fun addSuperset(day: WorkoutDay): WorkoutDay? {
+        val free = day.slots.withIndex().filter { it.value.pair == null && it.value.role != SlotRole.MAIN }
+        val order = free.sortedByDescending { it.value.role.ordinal }
+        for (a in order) {
+            val ga = groupOf(a.value.exerciseId)
+            val b = order.firstOrNull { b ->
+                b.index != a.index && b.value.role.ordinal >= SlotRole.SECONDARY.ordinal &&
+                    groupOf(b.value.exerciseId).let { gb -> gb == null || ga == null || gb != ga } &&
+                    // Two heavy leg exercises back to back is too tiring.
+                    !(a.value.lowerBody && b.value.lowerBody && a.value.role == SlotRole.SECONDARY && b.value.role == SlotRole.SECONDARY)
+            } ?: continue
+            val id = (day.slots.mapNotNull { it.pair }.maxOrNull() ?: 0) + 1
+            val first = minOf(a.index, b.index)
+            val second = maxOf(a.index, b.index)
+            val slots = day.slots.toMutableList()
+            val moved = slots.removeAt(second).copy(pair = id)
+            slots[first] = slots[first].copy(pair = id)
+            slots.add(first + 1, moved)
+            return day.copy(slots = slots)
+        }
+        return null
+    }
+
+    /** Swaps one set of a small exercise for a drop set on its last set. Returns null if none left. */
+    fun addDropSet(day: WorkoutDay): WorkoutDay? {
+        val target = day.slots.lastOrNull { it.role == SlotRole.ACCESSORY && !it.dropSet && it.sets >= 3 }
+            ?: day.slots.lastOrNull { it.role == SlotRole.SECONDARY && !it.lowerBody && !it.dropSet && it.sets >= 3 }
+            ?: return null
+        return day.copy(slots = day.slots.map { if (it === target) it.copy(sets = it.sets - 1, dropSet = true) else it })
+    }
+
+    /** "Superset with …" / "drop set" note for a slot, or null. */
+    fun techniqueText(day: WorkoutDay, slot: Slot, name: (String) -> String): String? {
+        val partner = slot.pair?.let { p -> day.slots.firstOrNull { it.pair == p && it !== slot } }
+        return listOfNotNull(
+            partner?.let { "Superset with ${name(it.exerciseId)}: do one set of each back to back, then rest." },
+            if (slot.dropSet) "Last set: drop set. Straight after, take off about 20% and go again until you can't." else null,
+        ).joinToString(" ").ifEmpty { null }
     }
 
     // ---- The 8-week cycle ----

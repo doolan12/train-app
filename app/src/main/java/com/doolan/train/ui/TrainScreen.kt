@@ -223,6 +223,7 @@ private fun ProgramSetup(
     var minutes by rememberSaveable { mutableIntStateOf(defaultOptions.sessionMinutes) }
     var priority by remember { mutableStateOf(defaultOptions.priority.toSet()) }
     var avoid by remember { mutableStateOf(defaultOptions.avoid.toSet()) }
+    var timeSavers by rememberSaveable { mutableStateOf(defaultOptions.timeSavers) }
     val minuteChoices = listOf(45, 60, 75, 90)
 
     Column(
@@ -264,8 +265,19 @@ private fun ProgramSetup(
 
         SectionTitle("Time per session")
         ChipRow(minuteChoices.map { "$it min" }, minuteChoices.indexOf(minutes).coerceAtLeast(0)) { minutes = minuteChoices[it] }
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Checkbox(checked = timeSavers, onCheckedChange = { timeSavers = it })
+            Text("Use supersets and drop sets to fit more in")
+        }
         Text(
-            "Workouts are trimmed to fit, dropping smaller exercises first. Your main lifts always stay.",
+            if (timeSavers) {
+                "If a workout runs over, the app first pairs exercises that use different muscles into supersets " +
+                    "(one rests while the other works), then adds drop sets on small exercises. Only if it still " +
+                    "runs over are smaller exercises dropped. The shorter the session, the more of these you'll get. " +
+                    "Your main lifts are never supersetted. No drop sets on a strength programme or in easy weeks."
+            } else {
+                "Workouts are trimmed to fit, dropping smaller exercises first. Your main lifts always stay."
+            },
             style = MaterialTheme.typography.bodySmall,
         )
 
@@ -299,6 +311,7 @@ private fun ProgramSetup(
                     sessionMinutes = minutes,
                     priority = MuscleGroup.entries.filter { it in priority },
                     avoid = Avoid.entries.filter { it in avoid },
+                    timeSavers = timeSavers,
                 ),
             )
         }, modifier = Modifier.fillMaxWidth()) {
@@ -384,7 +397,7 @@ private fun ProgramHome(
                 if (dayIndex == next) Text("Next in your rotation", style = MaterialTheme.typography.bodySmall)
             }
         }
-        items(day.slots) { slot -> SlotSummary(program, week, slot, sessions, repo) }
+        items(day.slots) { slot -> SlotSummary(program, week, slot, sessions, repo, ProgramGenerator.techniqueText(day, slot, repo::name)) }
         item {
             Text(
                 "About ${ProgramGenerator.estimateMinutes(day)} minutes, including warm-up.",
@@ -426,7 +439,7 @@ private fun VariationButtons(exerciseId: String, repo: ExerciseRepo, onSwapTo: (
 }
 
 @Composable
-private fun SlotSummary(program: Program, week: Int, slot: Slot, sessions: List<Session>, repo: ExerciseRepo) {
+private fun SlotSummary(program: Program, week: Int, slot: Slot, sessions: List<Session>, repo: ExerciseRepo, technique: String?) {
     val last = Progression.lastLog(slot.exerciseId, sessions)
     val suggestion = Progression.suggestion(slot, sessions)
     val suggested = suggestion?.weightKg
@@ -438,6 +451,7 @@ private fun SlotSummary(program: Program, week: Int, slot: Slot, sessions: List<
                 "$sets sets × ${slot.repMin}–${slot.repMax} reps · rest ${ProgramGenerator.restText(slot.restSec)}",
                 style = MaterialTheme.typography.bodySmall,
             )
+            technique?.let { Text(it, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.tertiary) }
             Text(ProgramGenerator.why(slot), style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
             Variations.of(slot.exerciseId)?.let { v ->
                 Text(
@@ -721,6 +735,12 @@ private fun ExerciseCard(
                 TextButton(onClick = onSwap) { Text("Swap") }
             }
             if (slot == null) Text("Added for today only.", style = MaterialTheme.typography.bodySmall)
+            if (superset != null) {
+                Text(
+                    "Superset: do one set here, then one set of the other exercise in this pair, then rest.",
+                    style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.tertiary,
+                )
+            }
             if (note.text.isNotBlank()) {
                 Text("Note: ${note.text}", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.tertiary)
             }
