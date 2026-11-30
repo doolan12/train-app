@@ -124,4 +124,16 @@ class WeekPlannerTest {
             }
         }
     }
+
+    @Test
+    fun fullBodyDaysAreSpreadOutAroundRuns() {
+        // 3 full-body days + 3 runs, any day: no two full-body days in a row.
+        val week = WeekPlanner.layout((0..6).toList(), 3, 3, listOf(true, true, true))
+        for (d in 0 until 7) {
+            assertFalse(
+                "Full-body days back to back: $week",
+                week[d] == SessionKind.LIFT && week[(d + 1) % 7] == SessionKind.LIFT,
+            )
+        }
+    }
 }

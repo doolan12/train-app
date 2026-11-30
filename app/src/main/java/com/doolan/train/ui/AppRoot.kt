@@ -54,6 +54,8 @@ fun AppRoot(profileStore: ProfileStore, trainingStore: TrainingStore) {
         }
     }
     var tab by rememberSaveable { mutableIntStateOf(0) }
+    // Back on another tab returns to Week; back on Week leaves the app as normal.
+    androidx.activity.compose.BackHandler(enabled = tab != 0) { tab = 0 }
 
     Scaffold(
         bottomBar = {

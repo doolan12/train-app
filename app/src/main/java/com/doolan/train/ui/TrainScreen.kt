@@ -91,6 +91,7 @@ fun TrainScreen(store: TrainingStore, profileStore: ProfileStore, repo: Exercise
     var draft by remember { mutableStateOf(store.loadDraft()) }
     var changingProgram by remember { mutableStateOf(false) }
     var notes by remember { mutableStateOf(store.loadNotes()) }
+    var workoutHidden by rememberSaveable { mutableStateOf(false) }
     var recoveryFor by remember { mutableStateOf<List<com.doolan.train.training.MuscleGroup>?>(null) }
     val context = LocalContext.current
     LaunchedEffect(Unit) { RestTimer.restore(context) }
@@ -98,7 +99,10 @@ fun TrainScreen(store: TrainingStore, profileStore: ProfileStore, repo: Exercise
 
     val p = program
     val d = draft
-    val inWorkout = repo != null && p != null && d != null && !changingProgram && d.dayIndex < p.days.size
+    val inWorkout = repo != null && p != null && d != null && !changingProgram && !workoutHidden && d.dayIndex < p.days.size
+    androidx.activity.compose.BackHandler(enabled = changingProgram && p != null) { changingProgram = false }
+    // Back from a workout goes to the programme; the workout stays saved and can be resumed.
+    androidx.activity.compose.BackHandler(enabled = inWorkout) { workoutHidden = true }
     val title = if (inWorkout) p!!.days[d!!.dayIndex].name else "Training"
 
     recoveryFor?.let { groups ->
@@ -141,7 +145,7 @@ fun TrainScreen(store: TrainingStore, profileStore: ProfileStore, repo: Exercise
                     },
                 )
 
-                d != null && d.dayIndex < p.days.size -> WorkoutScreen(
+                d != null && !workoutHidden && d.dayIndex < p.days.size -> WorkoutScreen(
                     program = p,
                     draft = d,
                     sessions = sessions,
@@ -187,10 +191,13 @@ fun TrainScreen(store: TrainingStore, profileStore: ProfileStore, repo: Exercise
                     sessions = sessions,
                     repo = repo,
                     today = today,
+                    inProgress = d?.takeIf { it.dayIndex < p.days.size }?.let { p.days[it.dayIndex].name },
+                    onResume = { workoutHidden = false },
                     onStart = { dayIndex ->
                         val nd = Progression.newDraft(p, dayIndex, sessions, today)
                         draft = nd
                         store.saveDraft(nd)
+                        workoutHidden = false
                     },
                     onChangeProgram = { changingProgram = true },
                     onNewBlock = {
@@ -356,6 +363,8 @@ private fun ProgramHome(
     sessions: List<Session>,
     repo: ExerciseRepo,
     today: LocalDate,
+    inProgress: String? = null,
+    onResume: () -> Unit = {},
     onStart: (Int) -> Unit,
     onChangeProgram: () -> Unit,
     onNewBlock: () -> Unit,
@@ -371,6 +380,23 @@ private fun ProgramHome(
         contentPadding = PaddingValues(16.dp),
         verticalArrangement = Arrangement.spacedBy(12.dp),
     ) {
+        if (inProgress != null) {
+            item {
+                Card(
+                    onClick = onResume,
+                    colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.tertiary),
+                    modifier = Modifier.fillMaxWidth(),
+                ) {
+                    Row(Modifier.padding(16.dp), verticalAlignment = Alignment.CenterVertically) {
+                        Column(Modifier.weight(1f)) {
+                            Text("Workout in progress", color = MaterialTheme.colorScheme.onTertiary, fontWeight = FontWeight.Bold)
+                            Text("$inProgress · your sets are saved", color = MaterialTheme.colorScheme.onTertiary, style = MaterialTheme.typography.bodySmall)
+                        }
+                        Text("Resume ›", color = MaterialTheme.colorScheme.onTertiary, fontWeight = FontWeight.Bold)
+                    }
+                }
+            }
+        }
         item {
             HeroCard(
                 caption = (if (finished) "Block finished" else "Week $week of ${program.weeks}") +
@@ -596,12 +622,6 @@ private fun WorkoutScreen(
         verticalArrangement = Arrangement.spacedBy(12.dp),
     ) {
         item { WorkoutTopBar(draft.startedAt) }
-        item {
-            Text(
-                "Each exercise has an easier and a harder version. ${Variations.WHEN_EASIER} ${Variations.WHEN_HARDER}",
-                style = MaterialTheme.typography.bodySmall,
-            )
-        }
         val lowerDay = day.slots.any { it.lowerBody }
         val upperDay = day.slots.any { !it.lowerBody }
         item { RoutineCard(Stretching.workoutWarmUp(lowerDay, upperDay)) }
@@ -852,47 +872,25 @@ private fun ExerciseCard(
                 val scheme = ProgramGenerator.week(program, week)
                 val sets = ProgramGenerator.setsFor(program, slot, week)
                 Text(
-                    "Target: $sets × ${slot.repMin}–${slot.repMax} reps, " +
-                        (if (scheme.deload) "easy effort (deload week)" else "${scheme.rir} reps in reserve") +
-                        ". Rest ${ProgramGenerator.restText(slot.restSec)} between sets.",
-                    style = MaterialTheme.typography.bodySmall,
+                    "$sets × ${slot.repMin}–${slot.repMax} reps · " +
+                        (if (scheme.deload) "easy week" else "${scheme.rir} in reserve") +
+                        " · rest ${ProgramGenerator.restText(slot.restSec)}",
+                    style = MaterialTheme.typography.bodyMedium,
                     fontWeight = FontWeight.SemiBold,
-                )
-                Text(
-                    "Hit ${slot.repMax} reps on every set and the weight goes up ${formatKg(slot.incrementKg)} kg next time.",
-                    style = MaterialTheme.typography.bodySmall,
                 )
                 val work = ex.sets.firstOrNull()?.weight?.toDoubleOrNull()
                 if (slot.role == SlotRole.MAIN && work != null) {
                     val warm = Progression.warmups(ex.exerciseId, work)
                     if (warm.isNotEmpty()) {
                         Text(
-                            "Warm-up first (not logged): " + warm.joinToString(", ") { "${formatKg(it.weightKg)} kg × ${it.reps}" },
+                            "Warm up first: " + warm.joinToString(", ") { "${formatKg(it.weightKg)} × ${it.reps}" },
                             style = MaterialTheme.typography.bodySmall,
                             color = MaterialTheme.colorScheme.primary,
                         )
                     }
                 }
-                Progression.suggestion(slot.copy(exerciseId = ex.exerciseId), sessions)?.note?.let {
-                    Text(it, style = MaterialTheme.typography.bodySmall)
-                }
             }
-            VariationButtons(ex.exerciseId, repo, onSwapTo)
             if (last != null) Text("Last time: ${describeSets(last)}", style = MaterialTheme.typography.bodySmall)
-
-            TextButton(onClick = { showHow = !showHow }) { Text(if (showHow) "Hide how-to" else "How to do it") }
-            if (showHow) {
-                repo.get(ex.exerciseId)?.let { exercise -> ExerciseAnimation(exercise) }
-                OutlinedButton(
-                    onClick = { uriHandler.openUri(ExerciseImages.videoSearchUrl(repo.name(ex.exerciseId))) },
-                    modifier = Modifier.fillMaxWidth(),
-                ) { Text("Watch video on YouTube") }
-                val steps = repo.get(ex.exerciseId)?.instructions.orEmpty()
-                if (steps.isEmpty()) Text("No instructions for this one.", style = MaterialTheme.typography.bodySmall)
-                steps.forEachIndexed { n, line ->
-                    Text("${n + 1}. $line", style = MaterialTheme.typography.bodySmall)
-                }
-            }
 
             val timed = note.timed
             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -950,6 +948,36 @@ private fun ExerciseCard(
                 }
                 if (canMoveDown) TextButton(onClick = onSuperset) { Text(if (superset != null) "Superset ✓" else "Superset with next") }
                 onRemoveExercise?.let { TextButton(onClick = it) { Text("Remove") } }
+            }
+
+            TextButton(onClick = { showHow = !showHow }) {
+                Text(if (showHow) "Hide tips" else "Tips, easier / harder and how-to")
+            }
+            if (showHow) {
+                if (slot != null) {
+                    Text(
+                        "Hit ${slot.repMax} reps on every set and the weight goes up ${formatKg(slot.incrementKg)} kg next time.",
+                        style = MaterialTheme.typography.bodySmall,
+                    )
+                    Progression.suggestion(slot.copy(exerciseId = ex.exerciseId), sessions)?.note?.let {
+                        Text(it, style = MaterialTheme.typography.bodySmall)
+                    }
+                }
+                Text(
+                    "Go easier if your form breaks down or something hurts. Go harder when you hit the top of the rep " +
+                        "range with good form for 2 sessions running.",
+                    style = MaterialTheme.typography.bodySmall,
+                )
+                VariationButtons(ex.exerciseId, repo, onSwapTo)
+                repo.get(ex.exerciseId)?.let { exercise -> ExerciseAnimation(exercise) }
+                OutlinedButton(
+                    onClick = { uriHandler.openUri(ExerciseImages.videoSearchUrl(repo.name(ex.exerciseId))) },
+                    modifier = Modifier.fillMaxWidth(),
+                ) { Text("Watch video on YouTube") }
+                val steps = repo.get(ex.exerciseId)?.instructions.orEmpty()
+                steps.forEachIndexed { n, line ->
+                    Text("${n + 1}. $line", style = MaterialTheme.typography.bodySmall)
+                }
             }
         }
     }

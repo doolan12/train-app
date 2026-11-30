@@ -72,7 +72,7 @@ fun HeroCard(
         if (icon != null) {
             Icon(
                 painterResource(icon), contentDescription = null, tint = Color.White.copy(alpha = 0.16f),
-                modifier = Modifier.align(Alignment.TopEnd).padding(12.dp).size(96.dp),
+                modifier = Modifier.align(Alignment.TopEnd).padding(14.dp).size(52.dp),
             )
         }
         Column(Modifier.padding(20.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {

@@ -16,7 +16,7 @@ appId: com.doolan.train
 - inputText: "60"
 - tapOn:
     text: "reps"
-    index: 0
+    index: 1
 - inputText: "8"
 - takeScreenshot: 14-set-filled
 - tapOn:

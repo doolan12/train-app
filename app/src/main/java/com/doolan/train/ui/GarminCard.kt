@@ -104,8 +104,20 @@ fun GarminCard(compact: Boolean = false, onSynced: () -> Unit = {}) {
         colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.secondaryContainer),
     ) {
         Column(Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-            Text("Garmin watch", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
             val g = granted
+            val hasData = day?.let { it.sleepMin != null || it.restingHr != null || it.stepsToday != null } == true
+            androidx.compose.foundation.layout.Row(verticalAlignment = androidx.compose.ui.Alignment.CenterVertically) {
+                Text("Garmin watch", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold, modifier = Modifier.weight(1f))
+                Text(
+                    when {
+                        g.isNullOrEmpty() -> "Not connected"
+                        hasData -> "Connected ✓"
+                        else -> "Waiting for data"
+                    },
+                    style = MaterialTheme.typography.labelMedium,
+                    color = if (hasData) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+            }
             when {
                 status != HealthConnect.Status.READY -> {
                     Text(
@@ -149,9 +161,11 @@ fun GarminCard(compact: Boolean = false, onSynced: () -> Unit = {}) {
                         )
                         if (bits.isEmpty()) {
                             Text(
-                                "No sleep, heart rate or steps found yet. Check Garmin Connect is sharing with Health Connect.",
+                                "Forge can read Health Connect, but nothing from your Garmin has arrived yet. " +
+                                    "Garmin Connect needs to be sharing with Health Connect too:",
                                 style = MaterialTheme.typography.bodySmall,
                             )
+                            SetupSteps()
                         } else {
                             Text(bits.joinToString(" · "), style = MaterialTheme.typography.bodySmall)
                         }

@@ -117,6 +117,7 @@ fun RunScreen(store: TrainingStore) {
     }
 
     viewing?.let { log ->
+        androidx.activity.compose.BackHandler { viewing = null }
         val track = tracks.firstOrNull { it.id == log.trackId }
         RunDetailScreen(
             log = log,
@@ -146,6 +147,7 @@ fun RunScreen(store: TrainingStore) {
         return
     }
     if (showSegments) {
+        androidx.activity.compose.BackHandler { showSegments = false }
         SegmentsScreen(segments, tracks, onDelete = {
             segments = segments - it
             store.saveSegments(segments)
@@ -153,11 +155,14 @@ fun RunScreen(store: TrainingStore) {
         return
     }
     if (showHeatmap) {
+        androidx.activity.compose.BackHandler { showHeatmap = false }
         HeatmapScreen(tracks, runs) { showHeatmap = false }
         return
     }
     val target = recordFor
     if (target != null || recording.status != RecStatus.IDLE) {
+        // Before starting, Back closes the screen. During a run, Back does nothing so a pocket tap can't lose it.
+        androidx.activity.compose.BackHandler { if (recording.status == RecStatus.IDLE) recordFor = null }
         RecordRunScreen(
             title = target?.title ?: "",
             plannedKm = target?.plannedKm,
@@ -173,6 +178,7 @@ fun RunScreen(store: TrainingStore) {
     }
 
     routeFor?.let { target ->
+        androidx.activity.compose.BackHandler { routeFor = null }
         RouteScreen(
             km = target.plannedKm ?: 5.0,
             title = target.title,

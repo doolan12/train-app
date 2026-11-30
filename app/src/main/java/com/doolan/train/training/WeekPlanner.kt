@@ -133,7 +133,8 @@ object WeekPlanner {
             val b = week[n]
             if (hard(a) && b == SessionKind.LIFT && legs[n]) s += 10 // tired legs for leg day
             if (a == SessionKind.LIFT && legs[d] && hard(b)) s += 3 // heavy legs into a hard run
-            if (a == SessionKind.LIFT && b == SessionKind.LIFT) s += 4 // back-to-back lifting
+            // Back-to-back lifting: fine-ish for upper then lower, poor when both days work the legs.
+            if (a == SessionKind.LIFT && b == SessionKind.LIFT) s += if (legs[d] && legs[n]) 14 else 4
             if (hard(a) && hard(b)) s += 6 // back-to-back hard runs
             if (a == SessionKind.LONG_RUN && d < 5) s += 2 // long run best at the weekend
             val n2 = (d + 2) % 7

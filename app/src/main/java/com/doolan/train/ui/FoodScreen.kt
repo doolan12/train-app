@@ -119,6 +119,10 @@ fun FoodScreen(profileStore: ProfileStore, trainingStore: TrainingStore) {
         foodStore.saveEntries(list)
     }
 
+    androidx.activity.compose.BackHandler(enabled = view != FoodView.Diary) {
+        if (view == FoodView.Targets) targetsVersion++
+        view = FoodView.Diary
+    }
     when (val v = view) {
         FoodView.Targets -> MacroScreen(profileStore, trainingStore, onBack = {
             targetsVersion++
