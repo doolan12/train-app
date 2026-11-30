@@ -79,14 +79,43 @@ object Segments {
         return y * 10_000_000L + x
     }
 
-    /** Every 50 m square you've run through. */
-    fun covered(tracks: List<Track>): Set<Long> =
-        tracks.flatMap { t -> t.points.map { cell(it.lat, it.lng) } }.toSet()
+    /** The squares a line passes through, filling in every 25 m between points (straight roads have few points). */
+    fun cellsAlong(points: List<LatLng>): Set<Long> {
+        val out = HashSet<Long>()
+        points.forEachIndexed { i, p ->
+            out += cell(p.lat, p.lng)
+            if (i == 0) return@forEachIndexed
+            val a = points[i - 1]
+            val steps = (TrackMath.metres(a.lat, a.lng, p.lat, p.lng) / 25).toInt()
+            for (k in 1 until steps) {
+                val f = k.toDouble() / steps
+                out += cell(a.lat + (p.lat - a.lat) * f, a.lng + (p.lng - a.lng) * f)
+            }
+        }
+        return out
+    }
+
+    /** Every 50 m square you've run through (not joining across pauses). */
+    fun covered(tracks: List<Track>): Set<Long> {
+        val out = HashSet<Long>()
+        for (t in tracks) {
+            var part = mutableListOf<LatLng>()
+            for (p in t.points) {
+                if (p.gap) {
+                    out += cellsAlong(part)
+                    part = mutableListOf()
+                }
+                part += LatLng(p.lat, p.lng)
+            }
+            out += cellsAlong(part)
+        }
+        return out
+    }
 
     /** Share of a route (0 to 1) through squares you've never run. */
     fun newShare(route: List<LatLng>, covered: Set<Long>): Double {
-        if (route.isEmpty()) return 0.0
-        val cells = route.map { cell(it.lat, it.lng) }.distinct()
+        val cells = cellsAlong(route)
+        if (cells.isEmpty()) return 0.0
         return cells.count { it !in covered }.toDouble() / cells.size
     }
 
