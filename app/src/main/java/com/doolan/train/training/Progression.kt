@@ -70,6 +70,25 @@ object Progression {
 
     private fun roundPlate(kg: Double) = Math.round(kg / 2.5) * 2.5
 
+    /**
+     * Applies an edit to set [index] and copies the new weight or reps down to the later sets that
+     * aren't ticked and are still blank or still showed the old value, so one entry fills the rest.
+     * Sets you've already changed or ticked off are left alone.
+     */
+    fun fillDown(sets: List<DraftSet>, index: Int, new: DraftSet): List<DraftSet> {
+        val old = sets.getOrNull(index) ?: return sets
+        return sets.mapIndexed { j, s ->
+            when {
+                j == index -> new
+                j < index || s.done -> s
+                else -> s.copy(
+                    weight = if (new.weight != old.weight && (s.weight.isBlank() || s.weight == old.weight)) new.weight else s.weight,
+                    reps = if (new.reps != old.reps && (s.reps.isBlank() || s.reps == old.reps)) new.reps else s.reps,
+                )
+            }
+        }
+    }
+
     /** Sessions logged since this programme started. */
     fun sessionsInProgram(program: Program, sessions: List<Session>): List<Session> =
         sessions.filter { it.date >= program.startDate }

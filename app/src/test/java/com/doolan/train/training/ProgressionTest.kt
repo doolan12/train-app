@@ -165,4 +165,28 @@ class ProgressionTest {
         val d = Progression.newDraft(program, 0, emptyList(), start.plusWeeks(3))
         assertEquals((first.sets + 1) / 2, d.exercises[0].sets.size)
     }
+
+    @Test
+    fun firstSetFillsTheRest() {
+        val blank = List(4) { DraftSet() }
+        val filled = Progression.fillDown(blank, 0, DraftSet(weight = "20"))
+        assertEquals(List(4) { "20" }, filled.map { it.weight })
+        val withReps = Progression.fillDown(filled, 0, filled[0].copy(reps = "10"))
+        assertEquals(List(4) { "10" }, withReps.map { it.reps })
+    }
+
+    @Test
+    fun fillDownLeavesChangedAndTickedSetsAlone() {
+        val sets = listOf(
+            DraftSet("60", "8", done = true),
+            DraftSet("60", "8"),
+            DraftSet("60", "7", done = true),
+            DraftSet("55", "8"), // changed by hand
+            DraftSet("60", ""),
+        )
+        val out = Progression.fillDown(sets, 1, DraftSet("62.5", "8"))
+        assertEquals(listOf("60", "62.5", "60", "55", "62.5"), out.map { it.weight })
+        // Sets above the edited one never change.
+        assertEquals(sets[0], out[0])
+    }
 }

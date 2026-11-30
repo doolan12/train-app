@@ -488,10 +488,13 @@ private fun WorkoutScreen(
                 sessions = sessions,
                 repo = repo,
                 onSetChange = { si, s ->
-                    updateExercise(i) { e -> e.copy(sets = e.sets.mapIndexed { k, old -> if (k == si) s else old }) }
+                    updateExercise(i) { e -> e.copy(sets = Progression.fillDown(e.sets, si, s)) }
                 },
                 onAddSet = {
-                    updateExercise(i) { e -> e.copy(sets = e.sets + DraftSet(weight = e.sets.lastOrNull()?.weight ?: "")) }
+                    updateExercise(i) { e ->
+                        val last = e.sets.lastOrNull()
+                        e.copy(sets = e.sets + DraftSet(weight = last?.weight ?: "", reps = last?.reps ?: ""))
+                    }
                 },
                 onRemoveSet = {
                     updateExercise(i) { e -> if (e.sets.size > 1) e.copy(sets = e.sets.dropLast(1)) else e }
