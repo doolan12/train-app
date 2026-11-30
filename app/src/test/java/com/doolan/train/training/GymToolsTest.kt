@@ -88,7 +88,7 @@ class GymToolsTest {
         val s = session(SetLog(60.0, 8, rir = 5), SetLog(60.0, 8, rir = 4), SetLog(60.0, 8, rir = 4))
         val sug = Progression.suggestion(bench, listOf(s))!!
         assertEquals(62.5, sug.weightKg, 0.0)
-        assertTrue(sug.note.contains("easy"))
+        assertTrue(sug.note!!.contains("easy"))
     }
 
     @Test
