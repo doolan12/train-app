@@ -51,6 +51,7 @@ object Backup {
         "food_log.json" to ListSerializer(FoodEntry.serializer()),
         "weights.json" to ListSerializer(WeightLog.serializer()),
         "tracks.json" to ListSerializer(com.doolan.train.track.Track.serializer()),
+        "routes.json" to ListSerializer(com.doolan.train.route.SavedRoute.serializer()),
     )
 
     private val PREFS = listOf("train_prefs", "food_prefs", "reminder_prefs")

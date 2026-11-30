@@ -1,6 +1,7 @@
 package com.doolan.train.data
 
 import android.content.Context
+import com.doolan.train.route.SavedRoute
 import com.doolan.train.track.Track
 import com.doolan.train.training.Draft
 import com.doolan.train.training.Program
@@ -55,6 +56,13 @@ class TrainingStore(context: Context) {
     fun loadTracks(): List<Track> = read("tracks.json") { json.decodeFromString(trackList, it) } ?: emptyList()
 
     fun saveTracks(list: List<Track>) = write("tracks.json", json.encodeToString(trackList, list))
+
+    private val routeList = ListSerializer(SavedRoute.serializer())
+
+    /** Routes you saved to run again. */
+    fun loadRoutes(): List<SavedRoute> = read("routes.json") { json.decodeFromString(routeList, it) } ?: emptyList()
+
+    fun saveRoutes(list: List<SavedRoute>) = write("routes.json", json.encodeToString(routeList, list))
 
     fun loadWeekPlan(): WeekPlan? = read("week_plan.json") { json.decodeFromString(WeekPlan.serializer(), it) }
 

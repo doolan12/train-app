@@ -84,7 +84,7 @@ fun RunScreen(store: TrainingStore) {
     var runs by remember { mutableStateOf(store.loadRuns()) }
     var tracks by remember { mutableStateOf(store.loadTracks()) }
     var changing by remember { mutableStateOf(false) }
-    var routeFor by remember { mutableStateOf<PlannedRun?>(null) }
+    var routeFor by remember { mutableStateOf<RecordTarget?>(null) }
     var recordFor by remember { mutableStateOf<RecordTarget?>(null) }
     var viewing by remember { mutableStateOf<RunLog?>(null) }
     var unfinished by remember { mutableStateOf(RunRecorder.unfinished(context)) }
@@ -128,8 +128,17 @@ fun RunScreen(store: TrainingStore) {
         return
     }
 
-    routeFor?.let { run ->
-        RouteScreen(km = run.distanceKm, title = run.type.label) { routeFor = null }
+    routeFor?.let { target ->
+        RouteScreen(
+            km = target.plannedKm ?: 5.0,
+            title = target.title,
+            store = store,
+            onRun = { r ->
+                recordFor = target.copy(follow = r.points)
+                routeFor = null
+            },
+            onBack = { routeFor = null },
+        )
         return
     }
 
@@ -406,7 +415,7 @@ private fun RunHome(
     onSetFitness: (Double, Int) -> Unit,
     onDeleteLog: (RunLog) -> Unit,
     onChange: () -> Unit,
-    onMap: (PlannedRun) -> Unit,
+    onMap: (RecordTarget) -> Unit,
     onNewBlock: () -> Unit,
 ) {
     var editingFitness by remember { mutableStateOf(false) }
@@ -514,7 +523,7 @@ private fun RunHome(
                 onLog = { logging = i },
                 onRecord = { onRecord(RecordTarget(run.type.label, run.distanceKm, week.week, i, run.type)) },
                 onView = { log?.let(onView) },
-                onMap = { onMap(run) },
+                onMap = { onMap(RecordTarget(run.type.label, run.distanceKm, week.week, i, run.type)) },
                 onDelete = { log?.let(onDeleteLog) },
             )
         }
@@ -523,6 +532,12 @@ private fun RunHome(
                 onClick = { onRecord(RecordTarget("Extra run", null, null, null, RunType.EASY)) },
                 modifier = Modifier.fillMaxWidth(),
             ) { Text("Record a run that's not in the plan") }
+        }
+        item {
+            OutlinedButton(
+                onClick = { onMap(RecordTarget("Extra run", 5.0, null, null, RunType.EASY)) },
+                modifier = Modifier.fillMaxWidth(),
+            ) { Text("Plan a route · my saved routes") }
         }
         item { PersonalBestsCard(tracks, runs) }
         item {

@@ -62,4 +62,41 @@ class RouteApiTest {
         assertTrue(url, url.contains("&waypoints="))
         assertTrue(url, url.endsWith("&travelmode=walking"))
     }
+
+    @Test
+    fun preferencesGoIntoTheRequest() {
+        val body = RouteApi.requestBody(start, 5000.0, 3, RoutePrefs(quiet = true, green = true, avoidSteps = true))
+        assertTrue(body, body.contains("\"avoid_features\":[\"steps\"]"))
+        assertTrue(body, body.contains("\"quiet\":1.0"))
+        assertTrue(body, body.contains("\"green\":1.0"))
+        assertTrue(body, body.contains("\"round_trip\""))
+        val plain = RouteApi.pathBody(listOf(start, LatLng(-33.92, 151.19)))
+        assertTrue(plain, !plain.contains("options"))
+        assertTrue(plain, plain.contains("[[151.1869,-33.9249],[151.19,-33.92]]"))
+    }
+
+    @Test
+    fun outAndBackDoublesThePath() {
+        val one = RouteApi.parseRoute(reply)!!.copy(descentM = 40)
+        val both = RouteApi.doubled(one)
+        assertEquals(one.distanceKm * 2, both.distanceKm, 1e-9)
+        assertEquals(one.points.size * 2 - 1, both.points.size)
+        assertEquals(one.points.first(), both.points.last())
+        assertEquals(43 + 40, both.climbM)
+    }
+
+    @Test
+    fun projectsAPointInADirection() {
+        val north = RouteApi.project(start, 1000.0, 0.0)
+        assertEquals(start.lat + 1000 / 111_320.0, north.lat, 1e-6)
+        assertEquals(start.lng, north.lng, 1e-9)
+        val east = RouteApi.project(start, 1000.0, 90.0)
+        assertTrue(east.lng > start.lng)
+    }
+
+    @Test
+    fun heightsAreReadWithTheRoute() {
+        val r = RouteApi.parseRoute(reply)!!
+        assertEquals(listOf(10.0, 12.0, 15.0, 10.0), r.heights)
+    }
 }
