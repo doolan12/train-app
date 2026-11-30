@@ -146,6 +146,8 @@ fun RouteScreen(
     var saved by remember { mutableStateOf(store.loadRoutes()) }
     var naming by remember { mutableStateOf(false) }
     var drawJob by remember { mutableStateOf<Job?>(null) }
+    var newStreets by remember { mutableStateOf(false) }
+    val covered = remember { com.doolan.train.track.Segments.covered(store.loadTracks()) }
     val targetKm = distance.toDoubleOrNull()?.takeIf { it in 0.5..60.0 } ?: km
 
     fun routePrefsNow() = RoutePrefs(quiet, green, avoidSteps)
@@ -168,8 +170,19 @@ fun RouteScreen(
             } else {
                 status = "Planning about ${formatKm(targetKm)} km…"
                 runCatching {
-                    when (mode) {
-                        Mode.OUT_BACK -> RouteApi.outAndBack(from, targetKm, seed, key, routePrefsNow())
+                    when {
+                        mode == Mode.OUT_BACK -> RouteApi.outAndBack(from, targetKm, seed, key, routePrefsNow())
+                        newStreets && covered.isNotEmpty() -> {
+                            // Plan three loops and keep the one with the most streets you haven't run.
+                            status = "Looking for streets you haven't run…"
+                            val options = (0 until 3).mapNotNull { i ->
+                                runCatching { RouteApi.loop(from, targetKm, seed + i * 211, key, routePrefsNow(), hills) }.getOrNull()
+                            }
+                            val best = options.maxByOrNull { com.doolan.train.track.Segments.newShare(it.points, covered) }
+                                ?: throw IllegalStateException("Couldn't plan a route. Try again.")
+                            val share = (com.doolan.train.track.Segments.newShare(best.points, covered) * 100).toInt()
+                            best.copy(note = listOfNotNull(best.note, "About $share% of this loop is new to you.").joinToString(" "))
+                        }
                         else -> RouteApi.loop(from, targetKm, seed, key, routePrefsNow(), hills)
                     }
                 }.onSuccess { route = it }.onFailure { error = it.message ?: "Couldn't plan a route. Try again." }
@@ -283,6 +296,17 @@ fun RouteScreen(
                 }
             }
             if (mode == Mode.LOOP) {
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Checkbox(checked = newStreets, onCheckedChange = { newStreets = it })
+                    Column {
+                        Text("New streets")
+                        Text(
+                            if (covered.isEmpty()) "Record a few runs first, so the app knows where you've been."
+                            else "Picks the loop with the most streets you haven't run.",
+                            style = MaterialTheme.typography.bodySmall,
+                        )
+                    }
+                }
                 Text("Hills", style = MaterialTheme.typography.labelLarge)
                 ChipRow(Hills.entries.map { it.label }, hills.ordinal) { hills = Hills.entries[it] }
                 if (hills != Hills.ANY) {
@@ -417,6 +441,11 @@ fun RouteScreen(
             }
 
             Text(
+                "No signal? Maps you've looked at are kept on your phone for 30 days, so open your route once on Wi-Fi " +
+                    "and it'll still show on the run. GPS recording and the route line work without any signal.",
+                style = MaterialTheme.typography.bodySmall,
+            )
+            Text(
                 "Map © OpenStreetMap contributors. Routes by openrouteservice.org.",
                 style = MaterialTheme.typography.labelSmall,
             )
@@ -510,6 +539,9 @@ private fun PlanMap(
                 userAgentValue = ctx.packageName
                 osmdroidBasePath = File(ctx.cacheDir, "osmdroid")
                 osmdroidTileCache = File(ctx.cacheDir, "osmdroid/tiles")
+                tileFileSystemCacheMaxBytes = 300L * 1024 * 1024
+                tileFileSystemCacheTrimBytes = 250L * 1024 * 1024
+                expirationOverrideDuration = 30L * 24 * 60 * 60 * 1000
             }
             MapView(ctx).apply {
                 setTileSource(TileSourceFactory.MAPNIK)

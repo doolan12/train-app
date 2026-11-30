@@ -87,6 +87,9 @@ fun RunScreen(store: TrainingStore) {
     var routeFor by remember { mutableStateOf<RecordTarget?>(null) }
     var recordFor by remember { mutableStateOf<RecordTarget?>(null) }
     var viewing by remember { mutableStateOf<RunLog?>(null) }
+    var segments by remember { mutableStateOf(store.loadSegments()) }
+    var showSegments by remember { mutableStateOf(false) }
+    var showHeatmap by remember { mutableStateOf(false) }
     var unfinished by remember { mutableStateOf(RunRecorder.unfinished(context)) }
     val recording by RunRecorder.state.collectAsState()
     val today = LocalDate.now()
@@ -109,7 +112,43 @@ fun RunScreen(store: TrainingStore) {
     }
 
     viewing?.let { log ->
-        RunDetailScreen(log, tracks.firstOrNull { it.id == log.trackId }, tracks) { viewing = null }
+        val track = tracks.firstOrNull { it.id == log.trackId }
+        RunDetailScreen(
+            log = log,
+            track = track,
+            allTracks = tracks,
+            segments = segments,
+            onSaveSegment = {
+                segments = segments + it
+                store.saveSegments(segments)
+            },
+            onSaveRoute = { name ->
+                if (track != null) {
+                    val route = com.doolan.train.route.SavedRoute(
+                        id = java.time.LocalDateTime.now().toString(),
+                        name = name,
+                        kind = "From a run",
+                        points = track.points.map { LatLng(it.lat, it.lng) },
+                        distanceKm = log.distanceKm,
+                        climbM = log.climbM,
+                        heights = if (track.points.all { it.alt != null }) track.points.map { it.alt!! } else emptyList(),
+                    )
+                    store.saveRoutes(store.loadRoutes() + route)
+                }
+            },
+            onBack = { viewing = null },
+        )
+        return
+    }
+    if (showSegments) {
+        SegmentsScreen(segments, tracks, onDelete = {
+            segments = segments - it
+            store.saveSegments(segments)
+        }, onBack = { showSegments = false })
+        return
+    }
+    if (showHeatmap) {
+        HeatmapScreen(tracks, runs) { showHeatmap = false }
         return
     }
     val target = recordFor
@@ -184,6 +223,8 @@ fun RunScreen(store: TrainingStore) {
                     },
                     onRecord = { recordFor = it },
                     onView = { viewing = it },
+                    onSegments = { showSegments = true },
+                    onHeatmap = { showHeatmap = true },
                     today = today,
                     onLog = { log ->
                         val all = runs + log
@@ -410,6 +451,8 @@ private fun RunHome(
     onDiscardUnfinished: () -> Unit,
     onRecord: (RecordTarget) -> Unit,
     onView: (RunLog) -> Unit,
+    onSegments: () -> Unit,
+    onHeatmap: () -> Unit,
     today: LocalDate,
     onLog: (RunLog) -> Unit,
     onSetFitness: (Double, Int) -> Unit,
@@ -540,6 +583,25 @@ private fun RunHome(
             ) { Text("Plan a route · my saved routes") }
         }
         item { PersonalBestsCard(tracks, runs) }
+        item {
+            Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.fillMaxWidth()) {
+                OutlinedButton(onClick = onSegments, modifier = Modifier.weight(1f)) { Text("My segments") }
+                OutlinedButton(onClick = onHeatmap, modifier = Modifier.weight(1f)) { Text("Map of all my runs") }
+            }
+        }
+        item {
+            val recorded = runs.filter { it.trackId != null }.sortedByDescending { it.trackId }.take(5)
+            if (recorded.isNotEmpty()) {
+                Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                    Text("Recent recorded runs", fontWeight = FontWeight.Bold)
+                    recorded.forEach { r ->
+                        TextButton(onClick = { onView(r) }) {
+                            Text("${r.date} · ${r.type.label} · ${formatKm(r.distanceKm)} km in ${formatDuration(r.durationSec)}")
+                        }
+                    }
+                }
+            }
+        }
         item {
             OutlinedButton(onClick = onChange, modifier = Modifier.fillMaxWidth()) { Text("Change running plan") }
         }

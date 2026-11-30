@@ -1,5 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- Lets Android's installer read a downloaded update (cache/updates/forge-N.apk) and nothing else. -->
+<!-- Files other apps may read: a downloaded update (cache/updates) for the installer, and run share images (cache/shares). -->
 <paths>
     <cache-path name="updates" path="updates/" />
+    <cache-path name="shares" path="shares/" />
 </paths>

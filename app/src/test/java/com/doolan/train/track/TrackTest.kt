@@ -88,4 +88,32 @@ class TrackTest {
         val away = RouteFollow.distanceToRouteM(-33.915, 151.1805, route)
         assertTrue("$away", away in 40.0..52.0)
     }
+
+    @Test
+    fun segmentsAreTimedOnLaterRuns() {
+        val first = Track("2026-11-01T07:00:00", straight(3.0, 300))
+        val seg = Segments.fromTrack("s1", "Middle km", first.points, 1.0, 2.0)!!
+        assertEquals(1.0, seg.distanceKm, 0.02)
+        assertEquals(300.0, Segments.effort(seg, first)!!.seconds.toDouble(), 5.0)
+
+        // A faster run over the same ground.
+        val second = Track("2026-11-08T07:00:00", straight(3.0, 270))
+        val efforts = Segments.efforts(seg, listOf(second, first))
+        assertEquals(listOf("2026-11-01T07:00:00", "2026-11-08T07:00:00"), efforts.map { it.trackId })
+        assertEquals(270.0, efforts.last().seconds.toDouble(), 5.0)
+
+        // A run somewhere else doesn't count.
+        val elsewhere = Track("2026-11-09T07:00:00", straight(3.0, 300, startLat = -33.80))
+        assertNull(Segments.effort(seg, elsewhere))
+    }
+
+    @Test
+    fun newStreetsShare() {
+        val ran = Segments.covered(listOf(Track("a", straight(2.0, 300))))
+        val same = straight(2.0, 300).map { LatLng(it.lat, it.lng) }
+        val other = straight(2.0, 300, startLat = -33.80).map { LatLng(it.lat, it.lng) }
+        assertEquals(0.0, Segments.newShare(same, ran), 0.01)
+        assertEquals(1.0, Segments.newShare(other, ran), 0.01)
+        assertTrue(Segments.uniqueKm(ran) in 1.5..3.0)
+    }
 }

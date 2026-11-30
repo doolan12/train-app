@@ -100,6 +100,10 @@ fun RunMap(lines: List<MapLine>, modifier: Modifier, startMarker: LatLng? = null
                 userAgentValue = ctx.packageName
                 osmdroidBasePath = File(ctx.cacheDir, "osmdroid")
                 osmdroidTileCache = File(ctx.cacheDir, "osmdroid/tiles")
+                // Keep maps you've looked at for 30 days (up to 300 MB), so they still show with no signal.
+                tileFileSystemCacheMaxBytes = 300L * 1024 * 1024
+                tileFileSystemCacheTrimBytes = 250L * 1024 * 1024
+                expirationOverrideDuration = 30L * 24 * 60 * 60 * 1000
             }
             MapView(ctx).apply {
                 setTileSource(TileSourceFactory.MAPNIK)
@@ -372,8 +376,20 @@ fun recordingToLog(rec: Recording): Pair<RunLog, Track> {
 }
 
 /** A finished run: pace-coloured map, stats, splits, hill profile and any new personal bests. */
+@OptIn(androidx.compose.foundation.layout.ExperimentalLayoutApi::class)
 @Composable
-fun RunDetailScreen(log: RunLog, track: Track?, allTracks: List<Track>, onBack: () -> Unit) {
+fun RunDetailScreen(
+    log: RunLog,
+    track: Track?,
+    allTracks: List<Track>,
+    segments: List<com.doolan.train.track.Segment> = emptyList(),
+    onSaveSegment: (com.doolan.train.track.Segment) -> Unit = {},
+    onSaveRoute: (String) -> Unit = {},
+    onBack: () -> Unit,
+) {
+    val context = LocalContext.current
+    var makingSegment by remember { mutableStateOf(false) }
+    var savedRoute by remember { mutableStateOf(false) }
     Scaffold(
         topBar = {
             TopAppBar(
@@ -422,6 +438,14 @@ fun RunDetailScreen(log: RunLog, track: Track?, allTracks: List<Track>, onBack: 
                 Modifier.fillMaxWidth().height(320.dp),
                 startMarker = track.points.first().let { LatLng(it.lat, it.lng) },
             )
+            androidx.compose.foundation.layout.FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                OutlinedButton(onClick = { shareRun(context, log, track) }) { Text("Share") }
+                OutlinedButton(onClick = { makingSegment = true }) { Text("Make a segment") }
+                OutlinedButton(enabled = !savedRoute, onClick = {
+                    onSaveRoute("${log.type.label} ${formatKm(log.distanceKm)} km · ${log.date}")
+                    savedRoute = true
+                }) { Text(if (savedRoute) "Saved" else "Save route") }
+            }
             Row(horizontalArrangement = Arrangement.spacedBy(16.dp)) {
                 Legend(SLOWER, "Slower")
                 Legend(AVERAGE, "About average")
@@ -441,11 +465,20 @@ fun RunDetailScreen(log: RunLog, track: Track?, allTracks: List<Track>, onBack: 
                 }
             }
 
+            SegmentTimes(track, segments, allTracks)
+
             if (track.points.count { it.alt != null } >= 10) {
                 Text("Hills", style = MaterialTheme.typography.titleMedium)
                 ElevationChart(track.points, Modifier.fillMaxWidth().height(120.dp))
             }
         }
+    }
+
+    if (makingSegment && track != null) {
+        MakeSegmentDialog(track, onSave = {
+            onSaveSegment(it)
+            makingSegment = false
+        }, onDismiss = { makingSegment = false })
     }
 }
 
