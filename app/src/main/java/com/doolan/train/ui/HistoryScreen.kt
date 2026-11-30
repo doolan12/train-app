@@ -38,6 +38,7 @@ import com.doolan.train.training.RunLog
 import com.doolan.train.training.Session
 import com.doolan.train.training.formatDuration
 import com.doolan.train.training.formatKm
+import com.doolan.train.training.watchText
 import com.doolan.train.training.formatPace
 import java.time.LocalDate
 import java.time.format.DateTimeFormatter
@@ -189,7 +190,8 @@ private fun RunHistoryCard(r: RunLog, onDelete: () -> Unit) {
             EntryHeader("${prettyDate(r.date)} · ${r.type.label}", onDelete)
             Text("Running · week ${r.week}", style = MaterialTheme.typography.bodySmall)
             Text(
-                "${formatKm(r.distanceKm)} km in ${formatDuration(r.durationSec)} · ${formatPace(r.distanceKm, r.durationSec)}",
+                "${formatKm(r.distanceKm)} km in ${formatDuration(r.durationSec)} · ${formatPace(r.distanceKm, r.durationSec)}" +
+                    r.watchText(),
                 fontWeight = FontWeight.SemiBold,
             )
         }

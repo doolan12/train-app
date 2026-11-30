@@ -65,6 +65,12 @@ data class RunLog(
     val trackId: String? = null,
     /** Metres climbed (recorded runs). */
     val climbM: Int? = null,
+    /** Set when the run came from a watch via Health Connect, so it isn't imported twice. */
+    val externalId: String? = null,
+    /** Where it came from, e.g. "Garmin". */
+    val source: String? = null,
+    val avgHr: Int? = null,
+    val maxHr: Int? = null,
 )
 
 /** 5.0 -> "5", 3.25 -> "3.3" (one decimal place) */
@@ -87,3 +93,7 @@ fun formatPace(distanceKm: Double, durationSec: Int): String {
     val perKm = (durationSec / distanceKm).roundToInt()
     return "%d:%02d /km".format(perKm / 60, perKm % 60)
 }
+
+/** " · avg HR 152 · Garmin" for runs from a watch, or "". */
+fun RunLog.watchText(): String =
+    listOfNotNull(avgHr?.let { "avg HR $it" }, source).joinToString(" · ").let { if (it.isEmpty()) "" else " · $it" }

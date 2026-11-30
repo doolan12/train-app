@@ -50,6 +50,7 @@ import com.doolan.train.training.RunProgram
 import com.doolan.train.training.RunTarget
 import com.doolan.train.training.formatDuration
 import com.doolan.train.training.formatKm
+import com.doolan.train.training.watchText
 import com.doolan.train.training.formatPace
 import androidx.compose.material3.DatePicker
 import androidx.compose.material3.DatePickerDialog
@@ -668,7 +669,7 @@ private fun RunCard(
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     Text(
                         "Done: ${formatKm(log.distanceKm)} km in ${formatDuration(log.durationSec)} · " +
-                            formatPace(log.distanceKm, log.durationSec),
+                            formatPace(log.distanceKm, log.durationSec) + log.watchText(),
                         fontWeight = FontWeight.SemiBold,
                         modifier = Modifier.weight(1f),
                     )

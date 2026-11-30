@@ -13,10 +13,10 @@ android {
         applicationId = "com.doolan.train"
         minSdk = 26 // Android 8.0
         targetSdk = 35
-        versionCode = 45
+        versionCode = 46
         // The GitHub build number (forge-N.apk), so the app can tell when a newer build is out.
         buildConfigField("int", "BUILD_NUMBER", System.getenv("GITHUB_RUN_NUMBER") ?: "0")
-        versionName = "0.24.1"
+        versionName = "0.25.0"
     }
 
     // A fixed key, so each new APK installs over the last one and keeps your data.
@@ -58,6 +58,7 @@ dependencies {
     val composeBom = platform("androidx.compose:compose-bom:2024.12.01")
     implementation(composeBom)
     implementation("androidx.activity:activity-compose:1.9.3")
+    implementation("androidx.health.connect:connect-client:1.1.0")
     implementation("androidx.compose.ui:ui")
     implementation("androidx.compose.foundation:foundation")
     implementation("androidx.compose.material3:material3")

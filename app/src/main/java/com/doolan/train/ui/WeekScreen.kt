@@ -396,6 +396,7 @@ private fun WeekHome(
         verticalArrangement = Arrangement.spacedBy(10.dp),
     ) {
         item { UpdateBanner() }
+        item { GarminCard() }
         item {
             Column {
                 Text("Week of ${monday.format(WEEK_OF)}", style = MaterialTheme.typography.titleMedium)
