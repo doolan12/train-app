@@ -323,6 +323,7 @@ private fun WeekSetup(
         } else {
             Text("New phone? Restore your backup instead:", style = MaterialTheme.typography.bodySmall)
             BackupCard()
+            UpdateCard()
         }
     }
 }
@@ -394,6 +395,7 @@ private fun WeekHome(
         contentPadding = PaddingValues(16.dp),
         verticalArrangement = Arrangement.spacedBy(10.dp),
     ) {
+        item { UpdateBanner() }
         item {
             Column {
                 Text("Week of ${monday.format(WEEK_OF)}", style = MaterialTheme.typography.titleMedium)
@@ -470,6 +472,7 @@ private fun WeekHome(
         }
         item { ReminderCard() }
         item { BackupCard() }
+        item { UpdateCard() }
     }
 }
 
