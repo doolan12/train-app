@@ -2,6 +2,12 @@
 
 package com.doolan.train.ui
 
+import androidx.compose.foundation.layout.size
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.draw.clip
+import androidx.compose.material3.LinearProgressIndicator
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material.icons.filled.Settings
 import android.Manifest
 import android.os.Build
@@ -414,14 +420,27 @@ private fun WeekHome(
         item { UpdateBanner() }
         item { GarminCard(compact = true) }
         item {
-            Column {
-                Text("Week of ${monday.format(WEEK_OF)}", style = MaterialTheme.typography.titleMedium)
-                Text(
+            val views = week.days.map { describe(it) }.filter { it.tab != null }
+            val done = views.count { it.done }
+            HeroCard(
+                caption = "Week of ${monday.format(WEEK_OF)}",
+                title = if (views.isNotEmpty() && done == views.size) "Week complete 🎉" else "$done of ${views.size} done",
+                color = MaterialTheme.colorScheme.primary,
+                icon = ForgeIcons.WEEK,
+            ) {
+                LinearProgressIndicator(
+                    progress = { if (views.isEmpty()) 0f else done.toFloat() / views.size },
+                    modifier = Modifier.fillMaxWidth().height(8.dp).clip(RoundedCornerShape(4.dp)),
+                    color = Color.White,
+                    trackColor = Color.White.copy(alpha = 0.25f),
+                    gapSize = 0.dp,
+                    drawStopIndicator = {},
+                )
+                HeroText(
                     listOfNotNull(
                         week.liftDays.takeIf { it > 0 }?.let { "$it weights ${if (it == 1) "session" else "sessions"}" },
                         week.runsPerWeek.takeIf { it > 0 }?.let { "$it runs" },
                     ).joinToString(" · ") + ". Tap a day to open it.",
-                    style = MaterialTheme.typography.bodySmall,
                 )
             }
         }
@@ -434,52 +453,66 @@ private fun WeekHome(
             }
         }
         items(week.notes) { WarningText(it) }
-        item {
-            Text(
-                "Tap a rest day for a 10-minute stretching routine. Workouts and runs have their own warm-up and " +
-                    "cool-down stretches.",
-                style = MaterialTheme.typography.bodySmall,
-            )
-        }
+
         items(week.days) { day ->
             val view = describe(day)
             val isToday = monday.plusDays((day.dayOfWeek - 1).toLong()) == today
             val tab = view.tab
+            val accent = when (tab) {
+                TAB_LIFT -> MaterialTheme.colorScheme.primary
+                TAB_RUN -> MaterialTheme.colorScheme.tertiary
+                else -> MaterialTheme.colorScheme.outline
+            }
             Card(
-                colors = if (isToday) {
-                    CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.primaryContainer)
-                } else {
-                    CardDefaults.cardColors()
-                },
+                colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainerLow),
+                border = if (isToday) androidx.compose.foundation.BorderStroke(2.dp, accent) else null,
+                shape = RoundedCornerShape(20.dp),
                 modifier = Modifier
                     .fillMaxWidth()
                     .clickable { if (tab != null) onOpenTab(tab) else showMobility = true },
             ) {
-                val stripe = when (tab) {
-                    TAB_LIFT -> MaterialTheme.colorScheme.primary
-                    TAB_RUN -> MaterialTheme.colorScheme.tertiary
-                    else -> MaterialTheme.colorScheme.outlineVariant
-                }
-                Row(Modifier.height(IntrinsicSize.Min)) {
-                    Box(Modifier.width(6.dp).fillMaxHeight().background(stripe))
-                    Row(
-                        Modifier.weight(1f).padding(horizontal = 14.dp, vertical = 12.dp),
-                        verticalAlignment = Alignment.CenterVertically,
-                    ) {
-                        Column(Modifier.weight(1f)) {
+                Row(
+                    Modifier.padding(horizontal = 14.dp, vertical = 12.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(14.dp),
+                ) {
+                    IconBadge(
+                        when (tab) {
+                            TAB_LIFT -> ForgeIcons.LIFT
+                            TAB_RUN -> ForgeIcons.RUN
+                            else -> ForgeIcons.STRETCH
+                        },
+                        accent,
+                    )
+                    Column(Modifier.weight(1f)) {
+                        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                             Text(
-                                WeekPlanner.DAY_NAMES[day.dayOfWeek - 1] + if (isToday) " · Today" else "",
+                                WeekPlanner.DAY_NAMES[day.dayOfWeek - 1],
                                 style = MaterialTheme.typography.labelLarge,
-                                color = stripe.takeIf { tab != null } ?: MaterialTheme.colorScheme.onSurfaceVariant,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
                             )
-                            Text(view.title, style = MaterialTheme.typography.titleMedium)
-                            view.detail?.let {
-                                Text(it, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                            if (isToday) {
+                                Text(
+                                    "TODAY",
+                                    style = MaterialTheme.typography.labelSmall,
+                                    fontWeight = FontWeight.Bold,
+                                    color = Color.White,
+                                    modifier = Modifier.clip(RoundedCornerShape(6.dp)).background(accent).padding(horizontal = 6.dp, vertical = 1.dp),
+                                )
                             }
                         }
-                        if (view.done) {
-                            Text("✓ Done", color = MaterialTheme.colorScheme.primary, fontWeight = FontWeight.Bold)
+                        Text(view.title, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
+                        view.detail?.let {
+                            Text(it, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                         }
+                    }
+                    if (view.done) {
+                        Box(
+                            Modifier.size(28.dp).clip(CircleShape).background(MaterialTheme.colorScheme.primary),
+                            contentAlignment = Alignment.Center,
+                        ) { Text("✓", color = MaterialTheme.colorScheme.onPrimary, fontWeight = FontWeight.Bold) }
+                    } else {
+                        Text("›", style = MaterialTheme.typography.titleLarge, color = MaterialTheme.colorScheme.outline)
                     }
                 }
             }

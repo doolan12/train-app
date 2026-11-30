@@ -2,6 +2,9 @@
 
 package com.doolan.train.ui
 
+import androidx.compose.foundation.layout.size
+import androidx.compose.ui.draw.clip
+import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -368,10 +371,30 @@ private fun ProgramHome(
         verticalArrangement = Arrangement.spacedBy(12.dp),
     ) {
         item {
-            Column {
-                Text("${program.goal.label} · ${program.days.size} days a week", style = MaterialTheme.typography.titleMedium)
-                Text(if (finished) "8-week block finished" else "Week $week of ${program.weeks}")
+            HeroCard(
+                caption = (if (finished) "Block finished" else "Week $week of ${program.weeks}") +
+                    " · ${program.goal.label}" + if (dayIndex == next) " · up next" else "",
+                title = day.name,
+                color = MaterialTheme.colorScheme.primary,
+                icon = ForgeIcons.LIFT,
+            ) {
+                HeroText(
+                    "${day.slots.size} exercises · ${day.slots.sumOf { ProgramGenerator.setsFor(program, it, week) }} sets · " +
+                        "about ${ProgramGenerator.estimateMinutes(day)} min",
+                )
+                Spacer(Modifier.height(6.dp))
+                Button(
+                    onClick = { onStart(dayIndex) },
+                    colors = androidx.compose.material3.ButtonDefaults.buttonColors(
+                        containerColor = androidx.compose.ui.graphics.Color.White,
+                        contentColor = MaterialTheme.colorScheme.primary,
+                    ),
+                    modifier = Modifier.fillMaxWidth(),
+                ) { Text("Start workout", fontWeight = FontWeight.Bold) }
             }
+        }
+        item {
+            ChipRow(program.days.map { it.name }, dayIndex) { chosen = it }
         }
         if (!finished) {
             item {
@@ -409,24 +432,9 @@ private fun ProgramHome(
                 }
             }
         }
-        item {
-            Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                SectionTitle("Choose workout")
-                ChipRow(program.days.map { it.name }, dayIndex) { chosen = it }
-                if (dayIndex == next) Text("Next in your rotation", style = MaterialTheme.typography.bodySmall)
-            }
-        }
-        items(day.slots) { slot -> SlotSummary(program, week, slot, sessions, repo, ProgramGenerator.techniqueText(day, slot, repo::name)) }
-        item {
-            Text(
-                "About ${ProgramGenerator.estimateMinutes(day)} minutes, including warm-up.",
-                style = MaterialTheme.typography.bodySmall,
-            )
-        }
-        item {
-            Button(onClick = { onStart(dayIndex) }, modifier = Modifier.fillMaxWidth()) {
-                Text("Start ${day.name}")
-            }
+        item { SectionHeader("Exercises", "${day.slots.size} in ${day.name}") }
+        itemsIndexed(day.slots) { i, slot ->
+            SlotSummary(program, week, slot, sessions, repo, ProgramGenerator.techniqueText(day, slot, repo::name), i + 1)
         }
         item {
             OutlinedButton(onClick = onChangeProgram, modifier = Modifier.fillMaxWidth()) {
@@ -458,14 +466,32 @@ private fun VariationButtons(exerciseId: String, repo: ExerciseRepo, onSwapTo: (
 }
 
 @Composable
-private fun SlotSummary(program: Program, week: Int, slot: Slot, sessions: List<Session>, repo: ExerciseRepo, technique: String?) {
+private fun SlotSummary(program: Program, week: Int, slot: Slot, sessions: List<Session>, repo: ExerciseRepo, technique: String?, number: Int = 0) {
     val last = Progression.lastLog(slot.exerciseId, sessions)
     val suggestion = Progression.suggestion(slot, sessions)
     val suggested = suggestion?.weightKg
     val sets = ProgramGenerator.setsFor(program, slot, week)
     Card(Modifier.fillMaxWidth()) {
         Column(Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-            Text(repo.name(slot.exerciseId) + if (slot.priority) "  ★" else "", fontWeight = FontWeight.Bold)
+            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                if (number > 0) {
+                    Box(
+                        Modifier
+                            .size(28.dp)
+                            .clip(androidx.compose.foundation.shape.CircleShape)
+                            .background(if (slot.pair != null) MaterialTheme.colorScheme.tertiaryContainer else MaterialTheme.colorScheme.primaryContainer),
+                        contentAlignment = Alignment.Center,
+                    ) {
+                        Text("$number", style = MaterialTheme.typography.labelLarge, fontWeight = FontWeight.Bold)
+                    }
+                }
+                Text(
+                    repo.name(slot.exerciseId) + if (slot.priority) "  ★" else "",
+                    fontWeight = FontWeight.Bold,
+                    style = MaterialTheme.typography.titleSmall,
+                    modifier = Modifier.weight(1f),
+                )
+            }
             Text(
                 "$sets sets × ${slot.repMin}–${slot.repMax} reps · rest ${ProgramGenerator.restText(slot.restSec)}",
                 style = MaterialTheme.typography.bodySmall,

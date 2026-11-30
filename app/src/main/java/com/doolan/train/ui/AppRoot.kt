@@ -34,14 +34,14 @@ import com.doolan.train.training.ExerciseRepo
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 
-private data class Tab(val label: String, val icon: ImageVector)
+private data class Tab(val label: String, @androidx.annotation.DrawableRes val icon: Int)
 
 private val TABS = listOf(
-    Tab("Week", Icons.Filled.Home),
-    Tab("Lift", Icons.Filled.PlayArrow),
-    Tab("Run", Icons.Filled.LocationOn),
-    Tab("History", Icons.Filled.DateRange),
-    Tab("Food", Icons.Filled.Favorite),
+    Tab("Week", ForgeIcons.WEEK),
+    Tab("Lift", ForgeIcons.LIFT),
+    Tab("Run", ForgeIcons.RUN),
+    Tab("History", ForgeIcons.HISTORY),
+    Tab("Food", ForgeIcons.FOOD),
 )
 
 @Composable
@@ -62,7 +62,7 @@ fun AppRoot(profileStore: ProfileStore, trainingStore: TrainingStore) {
                     NavigationBarItem(
                         selected = tab == i,
                         onClick = { tab = i },
-                        icon = { Icon(t.icon, contentDescription = null) },
+                        icon = { Icon(androidx.compose.ui.res.painterResource(t.icon), contentDescription = null) },
                         label = { Text(t.label) },
                     )
                 }

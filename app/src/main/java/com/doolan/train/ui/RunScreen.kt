@@ -2,6 +2,10 @@
 
 package com.doolan.train.ui
 
+import androidx.compose.material3.LinearProgressIndicator
+import androidx.compose.ui.draw.clip
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -477,31 +481,47 @@ private fun RunHome(
     ) {
         unfinished?.let { rec -> item { UnfinishedRunCard(rec, onSaveUnfinished, onDiscardUnfinished) } }
         item {
-            Column {
-                Text("${plan.target.label} plan · ${plan.runsPerWeek} runs a week", style = MaterialTheme.typography.titleMedium)
-                Text(
-                    when {
-                        finished && plan.raceDate != null -> "Race plan finished"
-                        finished -> "${plan.weeks.size}-week block finished"
-                        else -> "Week $current of ${plan.weeks.size}"
-                    },
-                )
+            val thisWeek = plan.weeks.getOrNull(current.coerceIn(1, plan.weeks.size) - 1)
+            val weekDone = logs.filter { it.week == current }.sumOf { it.distanceKm }
+            HeroCard(
+                caption = "${plan.target.label} plan · " + when {
+                    finished && plan.raceDate != null -> "race plan finished"
+                    finished -> "${plan.weeks.size}-week block finished"
+                    else -> "week $current of ${plan.weeks.size}"
+                },
+                title = if (thisWeek != null && !finished) {
+                    "${formatKm(weekDone)} of ${formatKm(thisWeek.totalKm)} km"
+                } else {
+                    "Plan finished"
+                },
+                color = MaterialTheme.colorScheme.tertiary,
+                icon = ForgeIcons.RUN,
+            ) {
+                if (thisWeek != null && !finished) {
+                    LinearProgressIndicator(
+                        progress = { if (thisWeek.totalKm > 0) (weekDone / thisWeek.totalKm).toFloat().coerceIn(0f, 1f) else 0f },
+                        modifier = Modifier.fillMaxWidth().height(8.dp).clip(RoundedCornerShape(4.dp)),
+                        color = androidx.compose.ui.graphics.Color.White,
+                        trackColor = androidx.compose.ui.graphics.Color.White.copy(alpha = 0.25f),
+                        gapSize = 0.dp,
+                        drawStopIndicator = {},
+                    )
+                    HeroText("${plan.runsPerWeek} runs a week · this week's distance so far")
+                }
                 plan.raceDate?.let { d ->
                     val days = java.time.temporal.ChronoUnit.DAYS.between(today, LocalDate.parse(d))
-                    Text(
-                        "Race day: " + LocalDate.parse(d).format(DateTimeFormatter.ofPattern("EEE d MMM")) +
+                    HeroText(
+                        "🏁 Race day: " + LocalDate.parse(d).format(DateTimeFormatter.ofPattern("EEE d MMM")) +
                             when {
                                 days > 1 -> " · $days days to go"
                                 days == 1L -> " · tomorrow!"
                                 days == 0L -> " · today! Good luck."
                                 else -> ""
                             },
-                        fontWeight = FontWeight.SemiBold,
-                        color = MaterialTheme.colorScheme.tertiary,
                     )
                 }
-                RunPlanner.readinessWarning(plan)?.let { WarningText(it) }
             }
+            RunPlanner.readinessWarning(plan)?.let { Box(Modifier.padding(top = 8.dp)) { WarningText(it) } }
         }
         item {
             val km = plan.fitnessKm

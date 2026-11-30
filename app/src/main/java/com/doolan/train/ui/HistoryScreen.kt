@@ -162,19 +162,31 @@ fun HistoryScreen(store: TrainingStore, repo: ExerciseRepo?) {
 }
 
 @Composable
-private fun EntryHeader(title: String, onDelete: () -> Unit) {
-    Row(verticalAlignment = Alignment.CenterVertically) {
-        Text(title, fontWeight = FontWeight.Bold, modifier = Modifier.weight(1f))
+private fun EntryHeader(title: String, subtitle: String, @androidx.annotation.DrawableRes icon: Int, color: androidx.compose.ui.graphics.Color, onDelete: () -> Unit) {
+    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+        IconBadge(icon, color)
+        Column(Modifier.weight(1f)) {
+            Text(title, fontWeight = FontWeight.Bold, style = MaterialTheme.typography.titleSmall)
+            Text(subtitle, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        }
         TextButton(onClick = onDelete) { Text("Delete") }
     }
 }
 
 @Composable
 private fun LiftCard(s: Session, repo: ExerciseRepo?, onDelete: () -> Unit) {
-    Card(Modifier.fillMaxWidth()) {
-        Column(Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-            EntryHeader("${prettyDate(s.date)} · ${s.dayName}", onDelete)
-            Text("Weights · week ${s.week}", style = MaterialTheme.typography.bodySmall)
+    Card(
+        Modifier.fillMaxWidth(),
+        shape = androidx.compose.foundation.shape.RoundedCornerShape(20.dp),
+        colors = androidx.compose.material3.CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainerLow),
+    ) {
+        Column(Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+            EntryHeader(
+                s.dayName,
+                "${prettyDate(s.date)} · week ${s.week}" + (s.minutes?.let { " · $it min" } ?: "") +
+                    " · ${s.exercises.sumOf { it.sets.size }} sets",
+                ForgeIcons.LIFT, MaterialTheme.colorScheme.primary, onDelete,
+            )
             s.exercises.forEach { e ->
                 Text(repo?.name(e.exerciseId) ?: e.exerciseId.replace('_', ' '), fontWeight = FontWeight.SemiBold)
                 Text(describeSets(e), style = MaterialTheme.typography.bodySmall)
@@ -185,10 +197,13 @@ private fun LiftCard(s: Session, repo: ExerciseRepo?, onDelete: () -> Unit) {
 
 @Composable
 private fun RunHistoryCard(r: RunLog, onDelete: () -> Unit) {
-    Card(Modifier.fillMaxWidth()) {
-        Column(Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-            EntryHeader("${prettyDate(r.date)} · ${r.type.label}", onDelete)
-            Text("Running · week ${r.week}", style = MaterialTheme.typography.bodySmall)
+    Card(
+        Modifier.fillMaxWidth(),
+        shape = androidx.compose.foundation.shape.RoundedCornerShape(20.dp),
+        colors = androidx.compose.material3.CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainerLow),
+    ) {
+        Column(Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+            EntryHeader(r.type.label, "${prettyDate(r.date)} · week ${r.week}", ForgeIcons.RUN, MaterialTheme.colorScheme.tertiary, onDelete)
             Text(
                 "${formatKm(r.distanceKm)} km in ${formatDuration(r.durationSec)} · ${formatPace(r.distanceKm, r.durationSec)}" +
                     r.watchText(),
