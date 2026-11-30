@@ -104,7 +104,8 @@ object TrackMath {
     /** Fastest time over [km] anywhere in the run, or null if the run is shorter. */
     fun bestEffortSec(points: List<TrackPoint>, km: Double): Int? {
         val dist = cumulative(points)
-        val target = km * 1000
+        // 5 m of leeway, so a run measured at 4,999.99 m still counts as a 5 km.
+        val target = km * 1000 - 5
         if (dist.isEmpty() || dist.last() < target) return null
         var best = Int.MAX_VALUE
         var j = 0
