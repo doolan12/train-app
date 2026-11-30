@@ -65,6 +65,7 @@ import com.doolan.train.training.ProgramOptions
 import com.doolan.train.training.Program
 import com.doolan.train.training.SlotRole
 import com.doolan.train.training.Stretching
+import com.doolan.train.training.Variations
 import com.doolan.train.training.ProgramGenerator
 import com.doolan.train.training.Progression
 import com.doolan.train.training.Session
@@ -368,6 +369,24 @@ private fun ProgramHome(
 internal fun describeSets(log: ExerciseLog): String =
     log.sets.joinToString(", ") { "${formatKg(it.weightKg)} kg × ${it.reps}" }
 
+/** Easier and harder versions of an exercise, each a one-tap swap with the reason shown. */
+@Composable
+private fun VariationButtons(exerciseId: String, repo: ExerciseRepo, onSwapTo: (String) -> Unit) {
+    val v = Variations.of(exerciseId) ?: return
+    Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
+        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            v.easierId?.let { id -> OutlinedButton(onClick = { onSwapTo(id) }) { Text("↓ Easier") } }
+            v.harderId?.let { id -> OutlinedButton(onClick = { onSwapTo(id) }) { Text("↑ Harder") } }
+        }
+        v.easierId?.let {
+            Text("Easier: ${repo.name(it)}. ${v.easierWhy ?: ""}", style = MaterialTheme.typography.labelSmall)
+        }
+        v.harderId?.let {
+            Text("Harder: ${repo.name(it)}. ${v.harderWhy ?: ""}", style = MaterialTheme.typography.labelSmall)
+        }
+    }
+}
+
 @Composable
 private fun SlotSummary(program: Program, week: Int, slot: Slot, sessions: List<Session>, repo: ExerciseRepo) {
     val last = Progression.lastLog(slot.exerciseId, sessions)
@@ -382,6 +401,16 @@ private fun SlotSummary(program: Program, week: Int, slot: Slot, sessions: List<
                 style = MaterialTheme.typography.bodySmall,
             )
             Text(ProgramGenerator.why(slot), style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            Variations.of(slot.exerciseId)?.let { v ->
+                Text(
+                    listOfNotNull(
+                        v.easierId?.let { "Easier: ${repo.name(it)}" },
+                        v.harderId?.let { "Harder: ${repo.name(it)}" },
+                    ).joinToString(" · "),
+                    style = MaterialTheme.typography.labelSmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+            }
             if (last != null) Text("Last time: ${describeSets(last)}", style = MaterialTheme.typography.bodySmall)
             Text(
                 if (suggested != null) {
@@ -417,11 +446,36 @@ private fun WorkoutScreen(
         onDraftChange(draft.copy(exercises = draft.exercises.mapIndexed { j, e -> if (j == i) change(e) else e }))
     }
 
+    /** Swaps exercise [i] for [newId] today and in the programme, with a fresh suggested weight. */
+    fun swapTo(i: Int, newId: String) {
+        val slot = day.slots.getOrNull(i)
+        val newWeight = slot?.let { Progression.suggestedWeight(it.copy(exerciseId = newId), sessions) }
+            ?.let(::formatKg) ?: ""
+        updateExercise(i) { e -> DraftExercise(newId, e.sets.map { DraftSet(weight = newWeight) }) }
+        onProgramChange(
+            program.copy(
+                days = program.days.mapIndexed { di, dd ->
+                    if (di != draft.dayIndex) {
+                        dd
+                    } else {
+                        dd.copy(slots = dd.slots.mapIndexed { si, s -> if (si == i) s.copy(exerciseId = newId) else s })
+                    }
+                },
+            ),
+        )
+    }
+
     LazyColumn(
         modifier = Modifier.imePadding(),
         contentPadding = PaddingValues(16.dp),
         verticalArrangement = Arrangement.spacedBy(12.dp),
     ) {
+        item {
+            Text(
+                "Each exercise has an easier and a harder version. ${Variations.WHEN_EASIER} ${Variations.WHEN_HARDER}",
+                style = MaterialTheme.typography.bodySmall,
+            )
+        }
         val lowerDay = day.slots.any { it.lowerBody }
         val upperDay = day.slots.any { !it.lowerBody }
         item { RoutineCard(Stretching.workoutWarmUp(lowerDay, upperDay)) }
@@ -443,6 +497,7 @@ private fun WorkoutScreen(
                     updateExercise(i) { e -> if (e.sets.size > 1) e.copy(sets = e.sets.dropLast(1)) else e }
                 },
                 onSwap = { swapIndex = i },
+                onSwapTo = { id -> swapTo(i, id) },
             )
         }
         item { RoutineCard(Stretching.workoutCoolDown(lowerDay, upperDay)) }
@@ -461,21 +516,7 @@ private fun WorkoutScreen(
             onDismiss = { swapIndex = null },
             onPick = { newId ->
                 swapIndex = null
-                val slot = day.slots.getOrNull(i)
-                val newWeight = slot?.let { Progression.suggestedWeight(it.copy(exerciseId = newId), sessions) }
-                    ?.let(::formatKg) ?: ""
-                updateExercise(i) { e -> DraftExercise(newId, e.sets.map { DraftSet(weight = newWeight) }) }
-                onProgramChange(
-                    program.copy(
-                        days = program.days.mapIndexed { di, dd ->
-                            if (di != draft.dayIndex) {
-                                dd
-                            } else {
-                                dd.copy(slots = dd.slots.mapIndexed { si, s -> if (si == i) s.copy(exerciseId = newId) else s })
-                            }
-                        },
-                    ),
-                )
+                swapTo(i, newId)
             },
         )
     }
@@ -534,6 +575,7 @@ private fun ExerciseCard(
     onAddSet: () -> Unit,
     onRemoveSet: () -> Unit,
     onSwap: () -> Unit,
+    onSwapTo: (String) -> Unit,
 ) {
     var showHow by rememberSaveable(ex.exerciseId) { mutableStateOf(false) }
     val uriHandler = LocalUriHandler.current
@@ -579,6 +621,7 @@ private fun ExerciseCard(
                     Text(it, style = MaterialTheme.typography.bodySmall)
                 }
             }
+            VariationButtons(ex.exerciseId, repo, onSwapTo)
             if (last != null) Text("Last time: ${describeSets(last)}", style = MaterialTheme.typography.bodySmall)
 
             TextButton(onClick = { showHow = !showHow }) { Text(if (showHow) "Hide how-to" else "How to do it") }

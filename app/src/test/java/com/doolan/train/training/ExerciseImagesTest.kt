@@ -42,4 +42,24 @@ class ExerciseImagesTest {
             ExerciseImages.videoSearchUrl("Hack Squat"),
         )
     }
+
+    @Test
+    fun everyEasierAndHarderExerciseIsInTheLibrary() {
+        val missing = Variations.allIds().filter { repo.get(it) == null }
+        assertTrue("Not in the library: $missing", missing.isEmpty())
+    }
+
+    @Test
+    fun everyProgrammeExerciseHasAnEasierOrHarderVersion() {
+        val without = ProgramGenerator.allTemplateIds().filter { Variations.of(it) == null }
+        assertTrue("No variations for: $without", without.isEmpty())
+    }
+
+    @Test
+    fun swappedExercisesPointBackTheWayTheyCame() {
+        // Hack squat's harder version is the front squat, so the front squat's easier version is the hack squat.
+        assertEquals("Front_Barbell_Squat", Variations.of("Hack_Squat")!!.harderId)
+        assertEquals("Hack_Squat", Variations.of("Front_Barbell_Squat")!!.easierId)
+        assertEquals("Goblet_Squat", Variations.of("Leg_Press")!!.easierId)
+    }
 }

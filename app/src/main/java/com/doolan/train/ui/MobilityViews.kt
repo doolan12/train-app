@@ -42,6 +42,12 @@ fun RoutineSteps(routine: Routine) {
                 }
                 Text(s.dose, style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.tertiary)
                 Text(s.how, style = MaterialTheme.typography.bodySmall)
+                s.easier?.let {
+                    Text("Easier: $it", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                }
+                s.harder?.let {
+                    Text("Harder: $it", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                }
             }
         }
     }
