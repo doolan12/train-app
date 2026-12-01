@@ -101,12 +101,12 @@ fun BodyMapCard(states: Map<MuscleGroup, MuscleState>) {
         Column(Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
             Text("Muscle map", style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.Bold)
             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceEvenly) {
-                Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                    Canvas(Modifier.size(140.dp, 280.dp)) { drawFront(colors, skin, core) }
+                Column(Modifier.weight(1f), horizontalAlignment = Alignment.CenterHorizontally) {
+                    Canvas(Modifier.fillMaxWidth().aspectRatio(0.5f)) { drawFront(colors, skin, core) }
                     Text("Front", style = MaterialTheme.typography.labelSmall)
                 }
-                Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                    Canvas(Modifier.size(140.dp, 280.dp)) { drawBack(colors, skin, core) }
+                Column(Modifier.weight(1f), horizontalAlignment = Alignment.CenterHorizontally) {
+                    Canvas(Modifier.fillMaxWidth().aspectRatio(0.5f)) { drawBack(colors, skin, core) }
                     Text("Back", style = MaterialTheme.typography.labelSmall)
                 }
             }

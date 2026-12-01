@@ -1,1 +1,1 @@
-• The muscle map now shows a proper human figure, with chest, shoulders, arms, abs, quads and calves on the front, and traps, lats, glutes and hamstrings on the back.
+• Muscle map: front and back figures are now the same size.
