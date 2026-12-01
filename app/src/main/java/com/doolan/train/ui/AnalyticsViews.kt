@@ -51,6 +51,8 @@ import androidx.compose.ui.graphics.PathEffect
 import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.drawscope.clipRect
+import androidx.compose.ui.graphics.drawscope.withTransform
+import androidx.compose.ui.graphics.vector.PathParser
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
@@ -94,16 +96,17 @@ private fun stateColor(s: MuscleState?): Color = when (s) {
 fun BodyMapCard(states: Map<MuscleGroup, MuscleState>) {
     val colors = MuscleGroup.entries.associateWith { stateColor(states[it]) }
     val skin = MaterialTheme.colorScheme.surfaceVariant
+    val core = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.55f)
     Card(Modifier.fillMaxWidth()) {
         Column(Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
             Text("Muscle map", style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.Bold)
             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceEvenly) {
                 Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                    Canvas(Modifier.size(130.dp, 250.dp)) { drawFront(colors, skin) }
+                    Canvas(Modifier.size(140.dp, 280.dp)) { drawFront(colors, skin, core) }
                     Text("Front", style = MaterialTheme.typography.labelSmall)
                 }
                 Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                    Canvas(Modifier.size(130.dp, 250.dp)) { drawBack(colors, skin) }
+                    Canvas(Modifier.size(140.dp, 280.dp)) { drawBack(colors, skin, core) }
                     Text("Back", style = MaterialTheme.typography.labelSmall)
                 }
             }
@@ -118,46 +121,32 @@ fun BodyMapCard(states: Map<MuscleGroup, MuscleState>) {
     }
 }
 
-private fun DrawScope.part(c: Color, x1: Float, y1: Float, x2: Float, y2: Float, round: Float = 0.04f) {
-    val w = size.width
-    val h = size.height
-    drawRoundRect(c, Offset(x1 * w, y1 * h), Size((x2 - x1) * w, (y2 - y1) * h), CornerRadius(round * w, round * w))
+private val parsed = HashMap<String, Path>()
+
+/** Turns an outline string into a shape once, then reuses it. */
+private fun shape(d: String): Path = parsed.getOrPut(d) { PathParser().parsePathString(d).toPath() }
+
+/** Draws the figure scaled to the canvas, keeping its proportions. */
+private fun DrawScope.figure(muscles: List<Pair<MuscleGroup, String>>, c: Map<MuscleGroup, Color>, skin: Color, core: Color, back: Boolean) {
+    val s = minOf(size.width / BodyShapes.WIDTH, size.height / BodyShapes.HEIGHT)
+    val dx = (size.width - BodyShapes.WIDTH * s) / 2
+    withTransform({
+        translate(dx, 0f)
+        scale(s, s, Offset.Zero)
+    }) {
+        drawPath(shape(BodyShapes.HEAD), skin)
+        drawPath(shape(BodyShapes.OUTLINE), skin)
+        if (back) drawPath(shape(BodyShapes.SPINE), core) else BodyShapes.CORE.forEach { drawPath(shape(it), core) }
+        muscles.forEach { (g, d) ->
+            drawPath(shape(d), c.getValue(g))
+            drawPath(shape(d), Color.White.copy(alpha = 0.7f), style = Stroke(width = 1.5f))
+        }
+    }
 }
 
-private fun DrawScope.both(c: Color, x1: Float, y1: Float, x2: Float, y2: Float, round: Float = 0.04f) {
-    part(c, x1, y1, x2, y2, round)
-    part(c, 1 - x2, y1, 1 - x1, y2, round)
-}
+private fun DrawScope.drawFront(c: Map<MuscleGroup, Color>, skin: Color, core: Color) = figure(BodyShapes.FRONT, c, skin, core, false)
 
-private fun DrawScope.base(skin: Color) {
-    val w = size.width
-    drawCircle(skin, radius = 0.09f * w, center = Offset(0.5f * w, 0.07f * size.height))
-    part(skin, 0.45f, 0.11f, 0.55f, 0.15f, 0.02f) // neck
-    part(skin, 0.33f, 0.15f, 0.67f, 0.5f, 0.08f) // torso
-    both(skin, 0.13f, 0.17f, 0.31f, 0.56f, 0.06f) // arms
-    both(skin, 0.35f, 0.5f, 0.49f, 0.97f, 0.06f) // legs
-}
-
-private fun DrawScope.drawFront(c: Map<MuscleGroup, Color>, skin: Color) {
-    base(skin)
-    both(c.getValue(MuscleGroup.SHOULDERS), 0.2f, 0.15f, 0.34f, 0.24f, 0.08f)
-    both(c.getValue(MuscleGroup.CHEST), 0.35f, 0.17f, 0.495f, 0.28f, 0.05f)
-    both(c.getValue(MuscleGroup.ARMS), 0.16f, 0.25f, 0.28f, 0.38f, 0.06f) // biceps
-    both(c.getValue(MuscleGroup.ARMS), 0.14f, 0.4f, 0.25f, 0.52f, 0.05f) // forearms
-    both(c.getValue(MuscleGroup.QUADS), 0.36f, 0.54f, 0.485f, 0.74f, 0.07f)
-    both(c.getValue(MuscleGroup.CALVES), 0.38f, 0.79f, 0.47f, 0.93f, 0.05f)
-}
-
-private fun DrawScope.drawBack(c: Map<MuscleGroup, Color>, skin: Color) {
-    base(skin)
-    both(c.getValue(MuscleGroup.SHOULDERS), 0.2f, 0.15f, 0.34f, 0.24f, 0.08f)
-    part(c.getValue(MuscleGroup.BACK), 0.38f, 0.15f, 0.62f, 0.25f, 0.05f) // upper back
-    both(c.getValue(MuscleGroup.BACK), 0.34f, 0.26f, 0.495f, 0.42f, 0.05f) // lats
-    both(c.getValue(MuscleGroup.ARMS), 0.16f, 0.25f, 0.28f, 0.38f, 0.06f) // triceps
-    part(c.getValue(MuscleGroup.HAMSTRINGS_GLUTES), 0.36f, 0.46f, 0.64f, 0.56f, 0.07f) // glutes
-    both(c.getValue(MuscleGroup.HAMSTRINGS_GLUTES), 0.36f, 0.58f, 0.485f, 0.75f, 0.07f)
-    both(c.getValue(MuscleGroup.CALVES), 0.37f, 0.78f, 0.48f, 0.92f, 0.06f)
-}
+private fun DrawScope.drawBack(c: Map<MuscleGroup, Color>, skin: Color, core: Color) = figure(BodyShapes.BACK, c, skin, core, true)
 
 // ---------------- Activity heatmap ----------------
 

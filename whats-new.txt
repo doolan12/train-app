@@ -1,8 +1,1 @@
-• Bodyweight progress chart: every weigh-in, your 7-day average line, a goal line, your weekly rate and when you'll reach your goal. Pick 1, 3 or 6 months, or All.
-• Muscle map: a front and back body showing what's trained, still recovering or missed this week.
-• 6-month activity calendar and weeks-in-a-row count.
-• Lifts: switch between heaviest weight and estimated 1-rep max, and see it as a % of your bodyweight.
-• Progress photos: before/after slider.
-• Gyms and equipment (Settings): set the bar and plates at your gym; the plate calculator only uses those.
-• Import old workouts from Strong, Hevy or FitNotes (Settings > Your data).
-• Single-leg and single-arm exercises are logged per side. Planks get a target time that goes up 5 seconds when you hit it. Big weight jumps on dumbbells: add a set first, then go up.
+• The muscle map now shows a proper human figure, with chest, shoulders, arms, abs, quads and calves on the front, and traps, lats, glutes and hamstrings on the back.
