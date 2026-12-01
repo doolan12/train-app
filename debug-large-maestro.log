@@ -1,0 +1,58 @@
+00:21:58.421 [ INFO] maestro.cli.runner.CliConsoleListener.onCommandStart: Define variables RUNNING
+00:21:58.424 [ INFO] maestro.cli.runner.CliConsoleListener.onCommandFinished: Define variables COMPLETED
+00:21:58.424 [ INFO] maestro.cli.runner.CliConsoleListener.onCommandStart: Apply configuration RUNNING
+00:21:58.425 [ INFO] maestro.cli.runner.CliConsoleListener.onCommandFinished: Apply configuration COMPLETED
+00:21:58.425 [ INFO] maestro.cli.runner.CliConsoleListener.onCommandStart: Launch app "com.doolan.train" RUNNING
+00:21:58.930 [ INFO] maestro.Maestro.launchApp$lambda$6: Launching app com.doolan.train
+00:21:58.931 [ INFO] maestro.Maestro.launchApp$lambda$6: Stopping com.doolan.train app during launch
+00:21:59.134 [ INFO] maestro.cli.runner.CliConsoleListener.onCommandFinished: Launch app "com.doolan.train" COMPLETED
+00:21:59.135 [ INFO] maestro.cli.runner.CliConsoleListener.onCommandStart: Take screenshot large-01-week RUNNING
+00:21:59.140 [ INFO] maestro.Maestro.takeScreenshot: Taking screenshot
+00:21:59.142 [TRACE] maestro.utils.ScreenshotUtils.takeScreenshot: Taking screenshot to output sink
+00:21:59.994 [ INFO] maestro.cli.runner.CliConsoleListener.onCommandFinished: Take screenshot large-01-week COMPLETED
+00:21:59.998 [ INFO] maestro.cli.runner.CliConsoleListener.onCommandStart: Tap on "Settings" RUNNING
+00:22:01.327 [ INFO] maestro.Maestro.tap-HgV9Ck0: Tapping on element:  UiElement(treeNode=TreeNode(attributes={text=, accessibilityText=Settings, hintText=, ignoreBoundsFiltering=false, resource-id=, clickable=false, bounds=[975,181][1038,244], enabled=true, focused=false, checked=false, scrollable=false, selected=false, class=android.view.View, important-for-accessibility=true, error=}, children=[], clickable=false, enabled=true, focused=false, checked=false, selected=false), bounds=Bounds(x=975, y=181, width=63, height=63))
+00:22:02.655 [ INFO] maestro.Maestro.tap-HgV9Ck0: Tap aimed via settled hierarchy
+00:22:02.660 [ INFO] maestro.Maestro.hierarchyBasedTap-ogj28Uc: Tapping at (1006, 212) using hierarchy based logic for wait
+00:22:03.735 [ INFO] maestro.Maestro.hierarchyBasedTap-ogj28Uc: Something has changed in the UI judging by view hierarchy. Proceed.
+00:22:03.735 [ INFO] maestro.cli.runner.CliConsoleListener.onCommandFinished: Tap on "Settings" COMPLETED
+00:22:03.735 [ INFO] maestro.cli.runner.CliConsoleListener.onCommandStart: Take screenshot large-02-settings RUNNING
+00:22:03.736 [ INFO] maestro.Maestro.takeScreenshot: Taking screenshot
+00:22:03.736 [TRACE] maestro.utils.ScreenshotUtils.takeScreenshot: Taking screenshot to output sink
+00:22:03.865 [ INFO] maestro.cli.runner.CliConsoleListener.onCommandFinished: Take screenshot large-02-settings COMPLETED
+00:22:03.866 [ INFO] maestro.cli.runner.CliConsoleListener.onCommandStart: Press back RUNNING
+00:22:03.866 [ INFO] maestro.Maestro.backPress: Pressing back
+00:22:04.419 [ INFO] maestro.cli.runner.CliConsoleListener.onCommandFinished: Press back COMPLETED
+00:22:04.420 [ INFO] maestro.cli.runner.CliConsoleListener.onCommandStart: Tap on "Food" RUNNING
+00:22:04.535 [ INFO] maestro.Maestro.tap-HgV9Ck0: Tapping on element:  UiElement(treeNode=TreeNode(attributes={text=Food, accessibilityText=, hintText=, ignoreBoundsFiltering=false, resource-id=, clickable=false, bounds=[931,2247][1030,2302], enabled=true, focused=false, checked=false, scrollable=false, selected=false, class=android.widget.TextView, important-for-accessibility=true, error=}, children=[], clickable=false, enabled=true, focused=false, checked=false, selected=false), bounds=Bounds(x=931, y=2247, width=99, height=55))
+00:22:05.783 [ INFO] maestro.Maestro.tap-HgV9Ck0: Tap aimed via settled hierarchy
+00:22:05.785 [ INFO] maestro.Maestro.hierarchyBasedTap-ogj28Uc: Tapping at (980, 2274) using hierarchy based logic for wait
+00:22:06.750 [ INFO] maestro.Maestro.hierarchyBasedTap-ogj28Uc: Something has changed in the UI judging by view hierarchy. Proceed.
+00:22:06.750 [ INFO] maestro.cli.runner.CliConsoleListener.onCommandFinished: Tap on "Food" COMPLETED
+00:22:06.750 [ INFO] maestro.cli.runner.CliConsoleListener.onCommandStart: Take screenshot large-03-food RUNNING
+00:22:06.751 [ INFO] maestro.Maestro.takeScreenshot: Taking screenshot
+00:22:06.751 [TRACE] maestro.utils.ScreenshotUtils.takeScreenshot: Taking screenshot to output sink
+00:22:06.907 [ INFO] maestro.cli.runner.CliConsoleListener.onCommandFinished: Take screenshot large-03-food COMPLETED
+00:22:06.907 [ INFO] maestro.cli.runner.CliConsoleListener.onCommandStart: Tap on "Add to Breakfast" RUNNING
+00:22:07.097 [ INFO] maestro.Maestro.tap-HgV9Ck0: Tapping on element:  UiElement(treeNode=TreeNode(attributes={text=, accessibilityText=Add to Breakfast, hintText=, ignoreBoundsFiltering=false, resource-id=, clickable=false, bounds=[938,1105][1001,1168], enabled=true, focused=false, checked=false, scrollable=false, selected=false, class=android.view.View, important-for-accessibility=true, error=}, children=[], clickable=false, enabled=true, focused=false, checked=false, selected=false), bounds=Bounds(x=938, y=1105, width=63, height=63))
+00:22:08.395 [ INFO] maestro.Maestro.tap-HgV9Ck0: Tap aimed via settled hierarchy
+00:22:08.397 [ INFO] maestro.Maestro.hierarchyBasedTap-ogj28Uc: Tapping at (969, 1136) using hierarchy based logic for wait
+00:22:09.438 [ INFO] maestro.Maestro.hierarchyBasedTap-ogj28Uc: Something has changed in the UI judging by view hierarchy. Proceed.
+00:22:09.438 [ INFO] maestro.cli.runner.CliConsoleListener.onCommandFinished: Tap on "Add to Breakfast" COMPLETED
+00:22:09.438 [ INFO] maestro.cli.runner.CliConsoleListener.onCommandStart: Take screenshot large-04-add-food RUNNING
+00:22:09.439 [ INFO] maestro.Maestro.takeScreenshot: Taking screenshot
+00:22:09.439 [TRACE] maestro.utils.ScreenshotUtils.takeScreenshot: Taking screenshot to output sink
+00:22:09.555 [ INFO] maestro.cli.runner.CliConsoleListener.onCommandFinished: Take screenshot large-04-add-food COMPLETED
+00:22:09.555 [ INFO] maestro.cli.runner.CliConsoleListener.onCommandStart: Press back RUNNING
+00:22:09.556 [ INFO] maestro.Maestro.backPress: Pressing back
+00:22:10.264 [ INFO] maestro.cli.runner.CliConsoleListener.onCommandFinished: Press back COMPLETED
+00:22:10.265 [ INFO] maestro.cli.runner.CliConsoleListener.onCommandStart: Tap on "Lift" RUNNING
+00:22:10.413 [ INFO] maestro.Maestro.tap-HgV9Ck0: Tapping on element:  UiElement(treeNode=TreeNode(attributes={text=Lift, accessibilityText=, hintText=, ignoreBoundsFiltering=false, resource-id=, clickable=false, bounds=[287,2247][354,2302], enabled=true, focused=false, checked=false, scrollable=false, selected=false, class=android.widget.TextView, important-for-accessibility=true, error=}, children=[], clickable=false, enabled=true, focused=false, checked=false, selected=false), bounds=Bounds(x=287, y=2247, width=67, height=55))
+00:22:11.734 [ INFO] maestro.Maestro.tap-HgV9Ck0: Tap aimed via settled hierarchy
+00:22:11.735 [ INFO] maestro.Maestro.hierarchyBasedTap-ogj28Uc: Tapping at (320, 2274) using hierarchy based logic for wait
+00:22:12.586 [ INFO] maestro.Maestro.hierarchyBasedTap-ogj28Uc: Something has changed in the UI judging by view hierarchy. Proceed.
+00:22:12.587 [ INFO] maestro.cli.runner.CliConsoleListener.onCommandFinished: Tap on "Lift" COMPLETED
+00:22:12.587 [ INFO] maestro.cli.runner.CliConsoleListener.onCommandStart: Take screenshot large-05-lift RUNNING
+00:22:12.587 [ INFO] maestro.Maestro.takeScreenshot: Taking screenshot
+00:22:12.588 [TRACE] maestro.utils.ScreenshotUtils.takeScreenshot: Taking screenshot to output sink
+00:22:12.719 [ INFO] maestro.cli.runner.CliConsoleListener.onCommandFinished: Take screenshot large-05-lift COMPLETED
