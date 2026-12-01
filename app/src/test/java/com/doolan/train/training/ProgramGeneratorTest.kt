@@ -53,8 +53,8 @@ class ProgramGeneratorTest {
         val p = ProgramGenerator.generate(LiftGoal.HYPERTROPHY, 3, start)
         val raise = p.days[0].slots.first { it.exerciseId == "Side_Lateral_Raise" }
         assertEquals(3, raise.sets)
-        assertEquals(10, raise.repMin)
-        assertEquals(15, raise.repMax)
+        assertEquals(12, raise.repMin)
+        assertEquals(20, raise.repMax)
     }
 
     @Test
