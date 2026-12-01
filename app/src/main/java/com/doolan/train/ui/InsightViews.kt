@@ -110,6 +110,7 @@ fun MuscleSetsCard(list: List<MuscleSets>) {
                     LinearProgressIndicator(
                         progress = { (m.sets.toFloat() / m.range.last).coerceIn(0f, 1f) },
                         modifier = Modifier.weight(1f),
+                        drawStopIndicator = {},
                         color = when (m.status) {
                             "On target" -> MaterialTheme.colorScheme.primary
                             "High" -> MaterialTheme.colorScheme.error
