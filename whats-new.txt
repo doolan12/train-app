@@ -1,4 +1,5 @@
 What's new
 
-- Calf raises and side raises now use 12 to 20 reps when you're building muscle. These small muscles grow well with lighter weights and more reps.
-- Your current plan updates on its own. You don't need to make a new one.
+- Start + Google Maps directions: on a route run, one tap starts recording in Forge and opens Google Maps, which talks you through each turn. Forge keeps recording in the background.
+- Open Google Maps directions: during the run, tap this to get back to the directions.
+- One-way routes now finish at the end in Google Maps, instead of sending you back to the start.

@@ -99,4 +99,13 @@ class RouteApiTest {
         val r = RouteApi.parseRoute(reply)!!
         assertEquals(listOf(10.0, 12.0, 15.0, 10.0), r.heights)
     }
+
+    @Test
+    fun googleMapsOneWayRouteFinishesAtTheEnd() {
+        val pts = listOf(LatLng(-33.95, 151.00), LatLng(-33.94, 151.03), LatLng(-33.93, 151.06), LatLng(-33.92, 151.09))
+        val url = RouteApi.googleMapsUrl(pts, fromHere = true)
+        assertTrue(url, url.contains("&destination=-33.920000,151.090000"))
+        assertTrue(url, !url.contains("origin="))
+        assertTrue(url, url.contains("&waypoints="))
+    }
 }

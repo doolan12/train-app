@@ -244,6 +244,16 @@ fun RecordRunScreen(
 
     fun begin() = RunRecorder.start(context, title, plannedKm, week, runIndex, type, follow)
 
+    // Opens Google Maps walking directions along the route, starting from where you are.
+    fun openMaps() {
+        val line = RunRecorder.state.value.rec.follow.ifEmpty { follow }
+        if (line.size < 2) return
+        val url = com.doolan.train.route.RouteApi.googleMapsUrl(line, fromHere = true)
+        runCatching { context.startActivity(android.content.Intent(android.content.Intent.ACTION_VIEW, android.net.Uri.parse(url))) }
+            .onFailure { error = "Couldn't open Google Maps. Check it's installed." }
+    }
+    var mapsAfterStart by remember { mutableStateOf(false) }
+
     // Warm the GPS up as soon as the screen opens, so it's ready when you press Start.
     var warmFix by remember { mutableStateOf<LatLng?>(null) }
     var warmAccuracy by remember { mutableStateOf<Float?>(null) }
@@ -277,6 +287,7 @@ fun RecordRunScreen(
         if (result[Manifest.permission.ACCESS_FINE_LOCATION] == true) {
             permissionTick++
             begin()
+            if (mapsAfterStart) openMaps()
         } else {
             error = "Recording needs precise location. Allow it when Android asks (\"While using the app\" is fine)."
         }
@@ -342,11 +353,13 @@ fun RecordRunScreen(
             )
 
             when (state.status) {
-                RecStatus.IDLE -> Button(
-                    onClick = {
+                RecStatus.IDLE -> Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    fun startRun(withMaps: Boolean) {
                         error = null
+                        mapsAfterStart = withMaps
                         if (hasLocation(context)) {
                             begin()
+                            if (withMaps) openMaps()
                         } else {
                             // First time: ask for location, then start.
                             val perms = mutableListOf(
@@ -356,9 +369,23 @@ fun RecordRunScreen(
                             if (Build.VERSION.SDK_INT >= 33) perms += Manifest.permission.POST_NOTIFICATIONS
                             permission.launch(perms.toTypedArray())
                         }
-                    },
-                    modifier = Modifier.fillMaxWidth().height(64.dp),
-                ) { Text("Start", fontSize = 22.sp) }
+                    }
+                    Button(
+                        onClick = { startRun(withMaps = false) },
+                        modifier = Modifier.fillMaxWidth().height(64.dp),
+                    ) { Text("Start", fontSize = 22.sp) }
+                    if (follow.size >= 2) {
+                        OutlinedButton(
+                            onClick = { startRun(withMaps = true) },
+                            modifier = Modifier.fillMaxWidth().height(56.dp),
+                        ) { Text("Start + Google Maps directions") }
+                        Text(
+                            "Forge records your run in the background while Google Maps talks you through each turn. " +
+                                "In Google Maps, tap Start. Come back to Forge to pause or finish.",
+                            style = MaterialTheme.typography.bodySmall,
+                        )
+                    }
+                }
                 RecStatus.RECORDING -> Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     OutlinedButton(onClick = { RunRecorder.pause(context) }, modifier = Modifier.weight(1f).height(56.dp)) {
                         Text("Pause")
@@ -374,6 +401,11 @@ fun RecordRunScreen(
                         colors = ButtonDefaults.buttonColors(containerColor = MaterialTheme.colorScheme.tertiary),
                         modifier = Modifier.weight(1f).height(56.dp),
                     ) { Text("Finish") }
+                }
+            }
+            if (state.status != RecStatus.IDLE && state.rec.follow.ifEmpty { follow }.size >= 2) {
+                OutlinedButton(onClick = { openMaps() }, modifier = Modifier.fillMaxWidth()) {
+                    Text("Open Google Maps directions")
                 }
             }
             error?.let { WarningText(it) }

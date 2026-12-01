@@ -285,20 +285,38 @@ object RouteApi {
     }
 
     /**
-     * A Google Maps walking link that follows the loop: start, up to [maxStops] points along it, back to start.
-     * Google Maps then gives turn-by-turn directions.
+     * A Google Maps walking link that follows the route: up to [maxStops] points along it, finishing at the
+     * end (or back at the start for a loop). Google Maps then gives spoken turn-by-turn directions.
+     * With [fromHere], the start is left out so Google Maps starts from wherever you are standing.
      */
-    fun googleMapsUrl(route: Route, maxStops: Int = 8): String {
-        val start = route.points.first()
-        val inner = route.points.drop(1).dropLast(1)
+    fun googleMapsUrl(route: Route, maxStops: Int = 8, fromHere: Boolean = false): String =
+        googleMapsUrl(route.points, maxStops, fromHere)
+
+    fun googleMapsUrl(points: List<LatLng>, maxStops: Int = 8, fromHere: Boolean = false): String {
+        val start = points.first()
+        val end = points.last()
+        val loop = distanceM(start, end) < 150.0
+        val finish = if (loop) start else end
+        val inner = points.drop(1).dropLast(1)
         val stops = if (inner.isEmpty()) {
             emptyList()
         } else {
             (1..maxStops).map { i -> inner[((inner.size - 1) * i / (maxStops + 1.0)).roundToInt()] }.distinct()
         }
         fun f(p: LatLng) = String.format(Locale.ROOT, "%.6f,%.6f", p.lat, p.lng)
-        return "https://www.google.com/maps/dir/?api=1&origin=${f(start)}&destination=${f(start)}" +
+        return "https://www.google.com/maps/dir/?api=1" +
+            (if (fromHere) "" else "&origin=${f(start)}") +
+            "&destination=${f(finish)}" +
             (if (stops.isEmpty()) "" else "&waypoints=" + stops.joinToString("%7C") { f(it) }) +
             "&travelmode=walking"
+    }
+
+    private fun distanceM(a: LatLng, b: LatLng): Double {
+        val r = 6_371_000.0
+        val dLat = Math.toRadians(b.lat - a.lat)
+        val dLng = Math.toRadians(b.lng - a.lng)
+        val h = Math.sin(dLat / 2).let { it * it } +
+            Math.cos(Math.toRadians(a.lat)) * Math.cos(Math.toRadians(b.lat)) * Math.sin(dLng / 2).let { it * it }
+        return 2 * r * Math.asin(Math.sqrt(h))
     }
 }

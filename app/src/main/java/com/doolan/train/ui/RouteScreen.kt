@@ -382,7 +382,7 @@ fun RouteScreen(
                 }
                 Text(
                     "Run this route in Forge shows the line while you record, with a buzz if you go off it. " +
-                        "Google Maps gives spoken turn-by-turn directions instead.",
+                        "On the next screen, Start + Google Maps directions also opens Google Maps to talk you through each turn.",
                     style = MaterialTheme.typography.bodySmall,
                 )
             }
