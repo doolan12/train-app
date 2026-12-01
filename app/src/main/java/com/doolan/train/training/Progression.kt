@@ -28,6 +28,14 @@ object Progression {
         val last = history.lastOrNull() ?: lastLog(slot.exerciseId, sessions)?.let(::straight) ?: return null
         val working = last.sets.first().weightKg
         if (hitTopOfRange(slot, last)) {
+            // Triple progression: when the next weight is a big jump, earn it with an extra set first.
+            if (Analytics.bigJump(working, slot.incrementKg) && last.sets.size <= slot.sets) {
+                return Suggestion(
+                    working,
+                    "You hit every rep. The next weight is a big jump, so first do one extra set at " +
+                        "${formatKg(working)} kg (tap + Set), then go up next time.",
+                )
+            }
             return Suggestion(working + slot.incrementKg, "You hit every rep last time, so +${formatKg(slot.incrementKg)} kg.")
         }
         // Autoregulation: if you noted 4+ reps left on average, the weight was too light.

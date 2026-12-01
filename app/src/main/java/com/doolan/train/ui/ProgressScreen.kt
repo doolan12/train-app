@@ -68,6 +68,12 @@ fun ProgressContent(
         WeekReportCard(insights.report(thisWeek.minusWeeks(1), sessions, planned, runs, food, weights), repo, "Last week")
         MuscleSetsCard(insights.weeklySets(sessions, thisWeek, repo, program?.options?.priority.orEmpty().toSet()))
         BalanceCard(insights.balance(sessions, today, repo))
+        BodyMapCard(
+            com.doolan.train.training.Analytics.muscleStates(
+                sessions, today, repo, program?.options?.priority.orEmpty().toSet(),
+            ),
+        )
+        ActivityHeatmapCard(com.doolan.train.training.Analytics.activity(sessions, runs, today), today)
 
         // ---- Bodyweight ----
         SectionTitle("Bodyweight")
@@ -111,8 +117,8 @@ fun ProgressContent(
                     } ?: "") + ". Your macros use this average.",
                 style = MaterialTheme.typography.bodySmall,
             )
-            LineChart(BodyWeight.series(weights, today), { "${formatKg(BodyWeight.oneDecimal(it))} kg" })
         }
+        WeightProgressCard(weights, today)
 
         BodySection(measures, onMeasure)
 
@@ -125,13 +131,17 @@ fun ProgressContent(
             var chosen by rememberSaveable { mutableStateOf(exercises.first()) }
             val ex = if (chosen in exercises) chosen else exercises.first()
             ChipRow(exercises.map { repo?.name(it) ?: it.replace('_', ' ') }, exercises.indexOf(ex)) { chosen = exercises[it] }
-            Text("Heaviest weight each session", style = MaterialTheme.typography.labelLarge)
+            var showMax by rememberSaveable { mutableStateOf(false) }
+            ChipRow(listOf("Heaviest weight", "Estimated 1-rep max"), if (showMax) 1 else 0) { showMax = it == 1 }
             val heaviest = Progress.heaviest(sessions, ex)
-            LineChart(heaviest, ::halfKg)
-            val best = Progress.bestOneRepMax(sessions, ex).mapNotNull { it.value }.maxOrNull()
+            val maxes = Progress.bestOneRepMax(sessions, ex)
+            LineChart(if (showMax) maxes else heaviest, ::halfKg)
+            val best = maxes.mapNotNull { it.value }.maxOrNull()
             best?.let {
+                val pct = com.doolan.train.training.Analytics.percentOfBodyweight(it, BodyWeight.average7(weights, today))
                 Text(
-                    "Best estimated one-rep max: ${halfKg(it)} (worked out from your reps, not lifted for real).",
+                    "Best estimated one-rep max: ${halfKg(it)} (worked out from your reps, not lifted for real)" +
+                        (pct?.let { p -> ". That's ${(p * 100).roundToInt()}% of your bodyweight." } ?: "."),
                     style = MaterialTheme.typography.bodySmall,
                 )
             }

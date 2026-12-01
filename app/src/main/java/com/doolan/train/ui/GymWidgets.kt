@@ -136,9 +136,9 @@ fun RirChips(value: String, onPick: (String) -> Unit) {
 
 /** Shows which plates go on each side of the bar. */
 @Composable
-fun PlateDialog(startKg: Double?, onDismiss: () -> Unit) {
+fun PlateDialog(startKg: Double?, gym: com.doolan.train.training.GymProfile? = null, onDismiss: () -> Unit) {
     var target by remember { mutableStateOf(startKg?.let(::formatKg) ?: "") }
-    var bar by remember { mutableStateOf("20") }
+    var bar by remember { mutableStateOf(gym?.barKg?.let(::formatKg) ?: "20") }
     val t = target.toDoubleOrNull()
     val b = bar.toDoubleOrNull() ?: 20.0
     AlertDialog(
@@ -153,13 +153,14 @@ fun PlateDialog(startKg: Double?, onDismiss: () -> Unit) {
                     singleLine = true,
                     keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
                 )
+                gym?.let { Text("${it.name}: plates you have there only. Change in Settings.", style = MaterialTheme.typography.bodySmall) }
                 Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
-                    listOf("20", "15", "10").forEach { opt ->
+                    listOf("20", "15", "10", "7").forEach { opt ->
                         FilterChip(selected = bar == opt, onClick = { bar = opt }, label = { Text("$opt kg bar") })
                     }
                 }
                 if (t != null) {
-                    val load = Plates.perSide(t, b)
+                    val load = Plates.perSide(t, b, gym?.plates ?: Plates.STANDARD)
                     Text("Each side: ${Plates.text(load)}", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
                     if (!load.exact) {
                         Text(
@@ -179,6 +180,7 @@ fun PlateDialog(startKg: Double?, onDismiss: () -> Unit) {
 fun NotesDialog(name: String, note: ExerciseNote, onDismiss: () -> Unit, onSave: (ExerciseNote) -> Unit) {
     var text by remember { mutableStateOf(note.text) }
     var timed by remember { mutableStateOf(note.timed) }
+    var perSide by remember { mutableStateOf(note.perSide ?: com.doolan.train.training.Analytics.isPerSide(name)) }
     AlertDialog(
         onDismissRequest = onDismiss,
         title = { Text("Notes: $name") },
@@ -194,9 +196,13 @@ fun NotesDialog(name: String, note: ExerciseNote, onDismiss: () -> Unit, onSave:
                     Checkbox(checked = timed, onCheckedChange = { timed = it })
                     Text("Held for time (log seconds, like a plank)")
                 }
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Checkbox(checked = perSide, onCheckedChange = { perSide = it })
+                    Text("One side at a time (log reps for each side)")
+                }
             }
         },
-        confirmButton = { TextButton(onClick = { onSave(ExerciseNote(text.trim(), timed)) }) { Text("Save") } },
+        confirmButton = { TextButton(onClick = { onSave(ExerciseNote(text.trim(), timed, perSide)) }) { Text("Save") } },
         dismissButton = { TextButton(onClick = onDismiss) { Text("Cancel") } },
     )
 }

@@ -152,7 +152,9 @@ fun TrainScreen(store: TrainingStore, profileStore: ProfileStore, repo: Exercise
                     repo = repo,
                     notes = notes,
                     onNoteChange = { id, note ->
-                        val nn = if (note.text.isBlank() && !note.timed) notes - id else notes + (id to note)
+                        val guess = com.doolan.train.training.Analytics.isPerSide(repo.name(id))
+                        val plain = note.text.isBlank() && !note.timed && (note.perSide ?: guess) == guess
+                        val nn = if (plain) notes - id else notes + (id to note)
                         notes = nn
                         store.saveNotes(nn)
                     },
@@ -722,7 +724,7 @@ private fun WorkoutScreen(
             onDraftChange(draft.copy(exercises = draft.exercises + DraftExercise(id, sets, slotIndex = -1)))
         }
     }
-    if (showPlates) PlateDialog(plateFor) { showPlates = false }
+    if (showPlates) PlateDialog(plateFor, remember { TrainingStore(context).loadGyms().first() }) { showPlates = false }
     noteFor?.let { id ->
         NotesDialog(repo.name(id), notes[id] ?: ExerciseNote(), onDismiss = { noteFor = null }) {
             onNoteChange(id, it)
@@ -891,12 +893,28 @@ private fun ExerciseCard(
                 }
             }
             if (last != null) Text("Last time: ${describeSets(last)}", style = MaterialTheme.typography.bodySmall)
+            val perSide = note.perSide ?: com.doolan.train.training.Analytics.isPerSide(repo.name(ex.exerciseId))
+            if (note.timed) {
+                com.doolan.train.training.Analytics.nextHold(ex.exerciseId, sessions)?.let { (_, tip) ->
+                    Text("⏱ $tip", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.primary)
+                }
+            }
+            if (perSide && !note.timed) {
+                Text("One side at a time: log the reps for each side (e.g. 10 = 10 left and 10 right).", style = MaterialTheme.typography.bodySmall)
+            }
 
             val timed = note.timed
             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 Text("Set", Modifier.width(32.dp), style = MaterialTheme.typography.labelMedium)
                 Text(if (timed) "Extra kg (optional)" else "Weight (kg)", Modifier.weight(1f), style = MaterialTheme.typography.labelMedium)
-                Text(if (timed) "Seconds" else "Reps", Modifier.weight(1f), style = MaterialTheme.typography.labelMedium)
+                Text(
+                    when {
+                        timed -> "Seconds"
+                        perSide -> "Reps each side"
+                        else -> "Reps"
+                    },
+                    Modifier.weight(1f), style = MaterialTheme.typography.labelMedium,
+                )
                 Text("Done", style = MaterialTheme.typography.labelMedium)
             }
             var straight = 0

@@ -6,7 +6,20 @@ import kotlin.math.floor
 
 /** Your own note on an exercise, e.g. "seat on notch 4". [timed] means you log seconds held instead of reps. */
 @Serializable
-data class ExerciseNote(val text: String = "", val timed: Boolean = false)
+data class ExerciseNote(
+    val text: String = "",
+    val timed: Boolean = false,
+    /** Reps counted per side (single-leg or single-arm). Null = guess from the exercise name. */
+    val perSide: Boolean? = null,
+)
+
+/** The bar and plates at a gym, so the plate calculator only uses what's really there. */
+@Serializable
+data class GymProfile(
+    val name: String,
+    val barKg: Double = 20.0,
+    val plates: List<Double> = Plates.STANDARD,
+)
 
 /** What plates to put on each side of the bar. */
 data class PlateLoad(val perSide: List<Double>, val loadedKg: Double, val exact: Boolean)

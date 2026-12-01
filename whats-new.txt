@@ -1,5 +1,8 @@
-• The phone's Back button now goes back a screen instead of closing Forge. Back from a workout keeps it saved, with a Resume button.
-• Smarter week plan: full-body days are spread out between runs, never back to back.
-• Workouts: your set boxes are right under each exercise name. Tips, easier/harder and how-to are one tap away.
-• Food search: plain foods come first (banana before banana chips), the keyboard closes so you can see results, and Australian foods are tagged "Australian".
-• Garmin card shows whether it's connected, and setup steps if no data has arrived yet.
+• Bodyweight progress chart: every weigh-in, your 7-day average line, a goal line, your weekly rate and when you'll reach your goal. Pick 1, 3 or 6 months, or All.
+• Muscle map: a front and back body showing what's trained, still recovering or missed this week.
+• 6-month activity calendar and weeks-in-a-row count.
+• Lifts: switch between heaviest weight and estimated 1-rep max, and see it as a % of your bodyweight.
+• Progress photos: before/after slider.
+• Gyms and equipment (Settings): set the bar and plates at your gym; the plate calculator only uses those.
+• Import old workouts from Strong, Hevy or FitNotes (Settings > Your data).
+• Single-leg and single-arm exercises are logged per side. Planks get a target time that goes up 5 seconds when you hit it. Big weight jumps on dumbbells: add a set first, then go up.

@@ -231,20 +231,7 @@ fun BodySection(measures: List<Measurement>, onSave: (Measurement) -> Unit) {
         "Same spot, same light, same time of day, every 2–4 weeks. Photos stay on this phone and aren't in backups.",
         style = MaterialTheme.typography.bodySmall,
     )
-    if (photos.size >= 2) {
-        Text("First vs latest", style = MaterialTheme.typography.labelLarge)
-        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            listOf(photos.first(), photos.last()).forEach { f ->
-                Column(Modifier.weight(1f)) {
-                    AsyncImage(
-                        model = f, contentDescription = f.nameWithoutExtension, contentScale = ContentScale.Crop,
-                        modifier = Modifier.fillMaxWidth().aspectRatio(0.75f).clickable { viewing = f },
-                    )
-                    Text(f.nameWithoutExtension, style = MaterialTheme.typography.labelSmall)
-                }
-            }
-        }
-    }
+    PhotoCompare(photos)
     if (photos.isNotEmpty()) {
         LazyRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
             items(photos.reversed(), key = { it.name + version }) { f ->

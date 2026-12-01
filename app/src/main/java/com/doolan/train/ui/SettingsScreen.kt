@@ -50,12 +50,15 @@ fun SettingsScreen(onBack: () -> Unit) {
         ) {
             item { SettingsHeading("Watch") }
             item { GarminCard() }
+            item { SettingsHeading("Gym") }
+            item { GymProfilesCard() }
             item { SettingsHeading("Food search") }
             item { FoodKeysCard() }
             item { SettingsHeading("Reminders") }
             item { ReminderCard() }
             item { SettingsHeading("Your data") }
             item { BackupCard() }
+            item { ImportCard() }
             item { SettingsHeading("App") }
             item { UpdateCard() }
         }

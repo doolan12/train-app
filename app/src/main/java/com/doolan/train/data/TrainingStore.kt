@@ -74,6 +74,15 @@ class TrainingStore(context: Context) {
 
     fun saveSegments(list: List<Segment>) = write("segments.json", json.encodeToString(segmentList, list))
 
+    private val gymList = ListSerializer(com.doolan.train.training.GymProfile.serializer())
+
+    /** Your gyms (bar and plates). The first one is the one in use. */
+    fun loadGyms(): List<com.doolan.train.training.GymProfile> =
+        read("gyms.json") { json.decodeFromString(gymList, it) }?.takeIf { it.isNotEmpty() }
+            ?: listOf(com.doolan.train.training.GymProfile("My gym"))
+
+    fun saveGyms(list: List<com.doolan.train.training.GymProfile>) = write("gyms.json", json.encodeToString(gymList, list))
+
     private val measureList = ListSerializer(com.doolan.train.training.Measurement.serializer())
 
     fun loadMeasurements(): List<com.doolan.train.training.Measurement> =

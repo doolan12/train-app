@@ -53,6 +53,7 @@ object Backup {
         "tracks.json" to ListSerializer(com.doolan.train.track.Track.serializer()),
         "routes.json" to ListSerializer(com.doolan.train.route.SavedRoute.serializer()),
         "segments.json" to ListSerializer(com.doolan.train.track.Segment.serializer()),
+        "gyms.json" to ListSerializer(com.doolan.train.training.GymProfile.serializer()),
         "measurements.json" to ListSerializer(com.doolan.train.training.Measurement.serializer()),
         "notes.json" to kotlinx.serialization.builtins.MapSerializer(
             kotlinx.serialization.serializer<String>(),
