@@ -437,7 +437,7 @@ private fun ProgramHome(
                 ) {
                     Column(Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
                         Text(
-                            if (scheme.deload) "Deload week" else "Effort this week: ${scheme.rir} reps in reserve",
+                            if (scheme.deload) "Deload week" else "Effort this week: stop each set with ${scheme.rir} reps left",
                             fontWeight = FontWeight.Bold,
                         )
                         Text(scheme.note, style = MaterialTheme.typography.bodySmall)
@@ -446,7 +446,7 @@ private fun ProgramHome(
                         }
                         if (!scheme.deload) {
                             Text(
-                                "Reps in reserve = how many more good reps you could have done when you stop the set.",
+                                "Finish the set when you could still do about ${scheme.rir} more good reps. Hard but controlled: no grinding.",
                                 style = MaterialTheme.typography.labelSmall,
                             )
                         }
@@ -875,7 +875,7 @@ private fun ExerciseCard(
                 val sets = ProgramGenerator.setsFor(program, slot, week)
                 Text(
                     "$sets × ${slot.repMin}–${slot.repMax} reps · " +
-                        (if (scheme.deload) "easy week" else "${scheme.rir} in reserve") +
+                        (if (scheme.deload) "easy week" else "stop with ${scheme.rir} reps left") +
                         " · rest ${ProgramGenerator.restText(slot.restSec)}",
                     style = MaterialTheme.typography.bodyMedium,
                     fontWeight = FontWeight.SemiBold,
