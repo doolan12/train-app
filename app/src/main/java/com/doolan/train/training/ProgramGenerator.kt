@@ -153,6 +153,13 @@ object ProgramGenerator {
         }
     }
 
+    /** Calves and side raises grow well with lighter weights and more reps. */
+    private val HIGH_REP = setOf("Standing_Calf_Raises", "Seated_Calf_Raise", "Side_Lateral_Raise")
+
+    /** 12 to 20 reps for calves and side raises when building muscle; null means use [scheme]. */
+    fun highRepRange(id: String, goal: LiftGoal, role: SlotRole): Pair<Int, Int>? =
+        if (goal == LiftGoal.HYPERTROPHY && role == SlotRole.ACCESSORY && id in HIGH_REP) 12 to 20 else null
+
     /** Rest between sets: longer for heavy compound lifts. */
     fun restSec(goal: LiftGoal, role: SlotRole): Int = when (role) {
         SlotRole.MAIN -> if (goal == LiftGoal.STRENGTH) 180 else 150
@@ -341,7 +348,8 @@ object ProgramGenerator {
     }
 
     private fun slotFor(id: String, role: SlotRole, lower: Boolean, goal: LiftGoal, options: ProgramOptions): Slot {
-        val (baseSets, min, max) = scheme(goal, role)
+        val (baseSets, schemeMin, schemeMax) = scheme(goal, role)
+        val (min, max) = highRepRange(id, goal, role) ?: (schemeMin to schemeMax)
         val priority = groupOf(id)?.let { it in options.priority } == true
         var sets = when (options.experience) {
             // Beginners recover from and learn best with less volume.
@@ -515,12 +523,22 @@ object ProgramGenerator {
     }
 
     /** Copies your running plan's details into the weights programme. */
-    fun withRunning(program: Program, run: RunProgram?): Program = program.copy(
+    fun withRunning(program: Program, run: RunProgram?): Program = withHighReps(program).copy(
         options = program.options.copy(
             running = run?.target,
             runKmPerWeek = run?.weeks?.takeIf { it.isNotEmpty() }?.map { it.totalKm }?.average() ?: 0.0,
             raceDate = run?.raceDate,
         ),
+    )
+
+    /** Moves calves and side raises in a saved plan from 10-15 to 12-20 reps. */
+    fun withHighReps(program: Program): Program = program.copy(
+        days = program.days.map { day ->
+            day.copy(slots = day.slots.map { s ->
+                val range = highRepRange(s.exerciseId, program.goal, s.role)
+                if (range != null && s.repMin == 10 && s.repMax == 15) s.copy(repMin = range.first, repMax = range.second) else s
+            })
+        },
     )
 
     fun isDeloadWeek(week: Int): Boolean = week == 4 || week == 8

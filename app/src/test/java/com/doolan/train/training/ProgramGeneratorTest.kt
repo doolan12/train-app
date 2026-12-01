@@ -235,4 +235,28 @@ class ProgramGeneratorTest {
         assertEquals(plain, ProgramGenerator.setsFor(fiveK, legAcc, 2))
         assertEquals(ProgramGenerator.RunLoad.NONE, ProgramGenerator.runLoad(base, 2))
     }
+
+    @Test fun calvesAndSideRaisesUseHighReps() {
+        val start = LocalDate.of(2026, 1, 5)
+        val high = setOf("Standing_Calf_Raises", "Seated_Calf_Raise", "Side_Lateral_Raise")
+        val build = ProgramGenerator.generate(LiftGoal.HYPERTROPHY, 4, start).days.flatMap { it.slots }
+        assertTrue(build.any { it.exerciseId in high })
+        build.filter { it.exerciseId in high }.forEach {
+            assertEquals(12, it.repMin); assertEquals(20, it.repMax)
+        }
+        build.filter { it.role == SlotRole.ACCESSORY && it.exerciseId !in high }.forEach {
+            assertEquals(10, it.repMin); assertEquals(15, it.repMax)
+        }
+        val strength = ProgramGenerator.generate(LiftGoal.STRENGTH, 4, start).days.flatMap { it.slots }
+        strength.filter { it.exerciseId in high }.forEach { assertEquals(12, it.repMax) }
+    }
+
+    @Test fun savedPlanMovesToHighReps() {
+        val p = ProgramGenerator.generate(LiftGoal.HYPERTROPHY, 4, LocalDate.of(2026, 1, 5))
+        val old = p.copy(days = p.days.map { d -> d.copy(slots = d.slots.map {
+            if (it.exerciseId == "Side_Lateral_Raise") it.copy(repMin = 10, repMax = 15) else it }) })
+        val fixed = ProgramGenerator.withHighReps(old).days.flatMap { it.slots }.filter { it.exerciseId == "Side_Lateral_Raise" }
+        assertTrue(fixed.isNotEmpty())
+        fixed.forEach { assertEquals(20, it.repMax) }
+    }
 }
