@@ -1,0 +1,25 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<testsuite name="com.doolan.train.training.ProgressionTest" tests="19" skipped="0" failures="0" errors="0" timestamp="2026-12-01T01:29:20" hostname="runnervm3lb7s" time="0.005">
+  <properties/>
+  <testcase name="weightGoesUpWhenEverySetHitsTheTop" classname="com.doolan.train.training.ProgressionTest" time="0.0"/>
+  <testcase name="onlyTickedSetsWithNumbersAreSaved" classname="com.doolan.train.training.ProgressionTest" time="0.001"/>
+  <testcase name="warmupsBuildToTheWorkingWeight" classname="com.doolan.train.training.ProgressionTest" time="0.0"/>
+  <testcase name="newWorkoutRemembersLastTimesReps" classname="com.doolan.train.training.ProgressionTest" time="0.0"/>
+  <testcase name="kgFormatting" classname="com.doolan.train.training.ProgressionTest" time="0.0"/>
+  <testcase name="fillDownLeavesChangedAndTickedSetsAlone" classname="com.doolan.train.training.ProgressionTest" time="0.001"/>
+  <testcase name="noSuggestionFirstTime" classname="com.doolan.train.training.ProgressionTest" time="0.0"/>
+  <testcase name="sessionsBeforeTheProgrammeDoNotAffectRotation" classname="com.doolan.train.training.ProgressionTest" time="0.0"/>
+  <testcase name="deloadWeekDraftHasHalfTheSets" classname="com.doolan.train.training.ProgressionTest" time="0.0"/>
+  <testcase name="weightStaysWhenOneSetFallsShort" classname="com.doolan.train.training.ProgressionTest" time="0.0"/>
+  <testcase name="daysRotateAndWrapAround" classname="com.doolan.train.training.ProgressionTest" time="0.0"/>
+  <testcase name="weightStaysWhenSetsWereMissed" classname="com.doolan.train.training.ProgressionTest" time="0.001"/>
+  <testcase name="newWorkoutFillsSuggestedWeights" classname="com.doolan.train.training.ProgressionTest" time="0.0"/>
+  <testcase name="usesTheMostRecentSession" classname="com.doolan.train.training.ProgressionTest" time="0.0"/>
+  <testcase name="weeksCountFromTheStartDate" classname="com.doolan.train.training.ProgressionTest" time="0.001"/>
+  <testcase name="slowProgressIsNotAStall" classname="com.doolan.train.training.ProgressionTest" time="0.0"/>
+  <testcase name="deloadSessionsAreIgnored" classname="com.doolan.train.training.ProgressionTest" time="0.0"/>
+  <testcase name="stalledLiftDropsTenPercent" classname="com.doolan.train.training.ProgressionTest" time="0.001"/>
+  <testcase name="firstSetFillsTheRest" classname="com.doolan.train.training.ProgressionTest" time="0.0"/>
+  <system-out><![CDATA[]]></system-out>
+  <system-err><![CDATA[]]></system-err>
+</testsuite>

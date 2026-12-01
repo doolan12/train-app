@@ -1,0 +1,23 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<testsuite name="com.doolan.train.training.RunPlannerTest" tests="17" skipped="0" failures="0" errors="0" timestamp="2026-12-01T01:29:20" hostname="runnervm3lb7s" time="0.108">
+  <properties/>
+  <testcase name="beginnerFiveKPlanMatchesTheRules" classname="com.doolan.train.training.RunPlannerTest" time="0.0"/>
+  <testcase name="generalFitnessIgnoresRaceDate" classname="com.doolan.train.training.RunPlannerTest" time="0.0"/>
+  <testcase name="raceTooSoonStillWorks" classname="com.doolan.train.training.RunPlannerTest" time="0.0"/>
+  <testcase name="plansStayUnderTheCapsAndRunsAreNotTooShort" classname="com.doolan.train.training.RunPlannerTest" time="0.008"/>
+  <testcase name="planSurvivesSaveAndLoad" classname="com.doolan.train.training.RunPlannerTest" time="0.003"/>
+  <testcase name="weeksCountFromStart" classname="com.doolan.train.training.RunPlannerTest" time="0.001"/>
+  <testcase name="pacesComeFromARecentRace" classname="com.doolan.train.training.RunPlannerTest" time="0.002"/>
+  <testcase name="oldSavedPlansWithoutRunsPerWeekStillLoad" classname="com.doolan.train.training.RunPlannerTest" time="0.0"/>
+  <testcase name="tenKPlanEndsWithATenKTrial" classname="com.doolan.train.training.RunPlannerTest" time="0.0"/>
+  <testcase name="oldPlansWithoutPacesStillLoad" classname="com.doolan.train.training.RunPlannerTest" time="0.001"/>
+  <testcase name="noWeekRisesMoreThanTenPercentAboveTheBiggestSoFar" classname="com.doolan.train.training.RunPlannerTest" time="0.083"/>
+  <testcase name="generalFitnessUsesSteadyRunsAndNoTrial" classname="com.doolan.train.training.RunPlannerTest" time="0.001"/>
+  <testcase name="paceAndTimeFormatting" classname="com.doolan.train.training.RunPlannerTest" time="0.001"/>
+  <testcase name="halfAndFullMarathonBuildWithoutATrial" classname="com.doolan.train.training.RunPlannerTest" time="0.0"/>
+  <testcase name="racePlanCountsDownAndTapers" classname="com.doolan.train.training.RunPlannerTest" time="0.001"/>
+  <testcase name="qualityRotatesAndMostRunningIsEasy" classname="com.doolan.train.training.RunPlannerTest" time="0.002"/>
+  <testcase name="twoRunWeeksDropTheEasyRun" classname="com.doolan.train.training.RunPlannerTest" time="0.0"/>
+  <system-out><![CDATA[]]></system-out>
+  <system-err><![CDATA[]]></system-err>
+</testsuite>

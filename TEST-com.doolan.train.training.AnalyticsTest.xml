@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<testsuite name="com.doolan.train.training.AnalyticsTest" tests="5" skipped="0" failures="0" errors="0" timestamp="2026-12-01T01:29:19" hostname="runnervm3lb7s" time="0.025">
+  <properties/>
+  <testcase name="holdProgressionAndPerSide" classname="com.doolan.train.training.AnalyticsTest" time="0.004"/>
+  <testcase name="heatmapAndWeeksInARow" classname="com.doolan.train.training.AnalyticsTest" time="0.006"/>
+  <testcase name="importStrongHevyFitNotes" classname="com.doolan.train.training.AnalyticsTest" time="0.009"/>
+  <testcase name="bodyMapStates" classname="com.doolan.train.training.AnalyticsTest" time="0.002"/>
+  <testcase name="weightTrendAndGoalDate" classname="com.doolan.train.training.AnalyticsTest" time="0.004"/>
+  <system-out><![CDATA[]]></system-out>
+  <system-err><![CDATA[]]></system-err>
+</testsuite>

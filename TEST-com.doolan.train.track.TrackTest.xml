@@ -1,0 +1,16 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<testsuite name="com.doolan.train.track.TrackTest" tests="10" skipped="0" failures="0" errors="0" timestamp="2026-12-01T01:29:19" hostname="runnervm3lb7s" time="0.008">
+  <properties/>
+  <testcase name="distanceFromARoute" classname="com.doolan.train.track.TrackTest" time="0.0"/>
+  <testcase name="newStreetsShare" classname="com.doolan.train.track.TrackTest" time="0.003"/>
+  <testcase name="personalBestsAcrossRuns" classname="com.doolan.train.track.TrackTest" time="0.001"/>
+  <testcase name="pausesDontAddDistance" classname="com.doolan.train.track.TrackTest" time="0.0"/>
+  <testcase name="bestFiveKmInsideALongerRun" classname="com.doolan.train.track.TrackTest" time="0.0"/>
+  <testcase name="climbIgnoresSmallWobbles" classname="com.doolan.train.track.TrackTest" time="0.001"/>
+  <testcase name="gpsJumpsAndBadFixesAreIgnored" classname="com.doolan.train.track.TrackTest" time="0.0"/>
+  <testcase name="splitsPerKilometre" classname="com.doolan.train.track.TrackTest" time="0.0"/>
+  <testcase name="distanceAndTime" classname="com.doolan.train.track.TrackTest" time="0.0"/>
+  <testcase name="segmentsAreTimedOnLaterRuns" classname="com.doolan.train.track.TrackTest" time="0.001"/>
+  <system-out><![CDATA[]]></system-out>
+  <system-err><![CDATA[]]></system-err>
+</testsuite>

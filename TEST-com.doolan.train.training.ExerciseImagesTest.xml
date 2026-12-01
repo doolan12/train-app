@@ -1,0 +1,13 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<testsuite name="com.doolan.train.training.ExerciseImagesTest" tests="7" skipped="0" failures="0" errors="0" timestamp="2026-12-01T01:29:19" hostname="runnervm3lb7s" time="0.259">
+  <properties/>
+  <testcase name="everyProgrammeExerciseHasAnEasierOrHarderVersion" classname="com.doolan.train.training.ExerciseImagesTest" time="0.095"/>
+  <testcase name="swappedExercisesPointBackTheWayTheyCame" classname="com.doolan.train.training.ExerciseImagesTest" time="0.042"/>
+  <testcase name="everyEasierAndHarderExerciseIsInTheLibrary" classname="com.doolan.train.training.ExerciseImagesTest" time="0.034"/>
+  <testcase name="everyProgrammeExerciseHasItsPhotosBuiltIn" classname="com.doolan.train.training.ExerciseImagesTest" time="0.033"/>
+  <testcase name="otherExercisesLoadOnline" classname="com.doolan.train.training.ExerciseImagesTest" time="0.027"/>
+  <testcase name="videoSearchIsEncoded" classname="com.doolan.train.training.ExerciseImagesTest" time="0.016"/>
+  <testcase name="programmeExercisesUseBuiltInPhotos" classname="com.doolan.train.training.ExerciseImagesTest" time="0.011"/>
+  <system-out><![CDATA[]]></system-out>
+  <system-err><![CDATA[]]></system-err>
+</testsuite>

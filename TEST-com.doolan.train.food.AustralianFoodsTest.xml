@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<testsuite name="com.doolan.train.food.AustralianFoodsTest" tests="5" skipped="0" failures="0" errors="0" timestamp="2026-12-01T01:29:19" hostname="runnervm3lb7s" time="0.1">
+  <properties/>
+  <testcase name="plainFoodBeatsProcessed" classname="com.doolan.train.food.AustralianFoodsTest" time="0.003"/>
+  <testcase name="mealPlanMatchingPrefersCookedWhenAsked" classname="com.doolan.train.food.AustralianFoodsTest" time="0.004"/>
+  <testcase name="namesStartingWithTheWordComeFirst" classname="com.doolan.train.food.AustralianFoodsTest" time="0.001"/>
+  <testcase name="bundledDatabaseLoads" classname="com.doolan.train.food.AustralianFoodsTest" time="0.091"/>
+  <testcase name="pluralsAndWordOrderMatch" classname="com.doolan.train.food.AustralianFoodsTest" time="0.001"/>
+  <system-out><![CDATA[]]></system-out>
+  <system-err><![CDATA[]]></system-err>
+</testsuite>

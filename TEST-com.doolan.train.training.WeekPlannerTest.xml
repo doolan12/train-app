@@ -1,0 +1,17 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<testsuite name="com.doolan.train.training.WeekPlannerTest" tests="11" skipped="0" failures="0" errors="0" timestamp="2026-12-01T01:29:20" hostname="runnervm3lb7s" time="0.036">
+  <properties/>
+  <testcase name="fullWeekFitsEverything" classname="com.doolan.train.training.WeekPlannerTest" time="0.011"/>
+  <testcase name="soccerDaysKeepHardRunsAndLegDaysAway" classname="com.doolan.train.training.WeekPlannerTest" time="0.008"/>
+  <testcase name="oneSessionADayAndUntickedDaysStayFree" classname="com.doolan.train.training.WeekPlannerTest" time="0.001"/>
+  <testcase name="liftOnlyAndRunOnlyWeeksWork" classname="com.doolan.train.training.WeekPlannerTest" time="0.0"/>
+  <testcase name="fullBodyDaysAreSpreadOutAroundRuns" classname="com.doolan.train.training.WeekPlannerTest" time="0.003"/>
+  <testcase name="legDaysComeFromTheLiftTemplates" classname="com.doolan.train.training.WeekPlannerTest" time="0.0"/>
+  <testcase name="tooFewDaysGivesAPlainMessage" classname="com.doolan.train.training.WeekPlannerTest" time="0.008"/>
+  <testcase name="noHardRunTheDayBeforeALegDay" classname="com.doolan.train.training.WeekPlannerTest" time="0.001"/>
+  <testcase name="legDayNotTheDayBeforeTheLongRun" classname="com.doolan.train.training.WeekPlannerTest" time="0.002"/>
+  <testcase name="easyRunIsDroppedFirstThenLiftDays" classname="com.doolan.train.training.WeekPlannerTest" time="0.001"/>
+  <testcase name="buildNumbersLiftsAndRunsInOrder" classname="com.doolan.train.training.WeekPlannerTest" time="0.0"/>
+  <system-out><![CDATA[]]></system-out>
+  <system-err><![CDATA[]]></system-err>
+</testsuite>

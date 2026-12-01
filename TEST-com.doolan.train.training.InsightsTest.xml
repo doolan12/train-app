@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<testsuite name="com.doolan.train.training.InsightsTest" tests="6" skipped="0" failures="0" errors="0" timestamp="2026-12-01T01:29:20" hostname="runnervm3lb7s" time="0.025">
+  <properties/>
+  <testcase name="balanceRewardsPullingAtLeastAsMuchAsPushing" classname="com.doolan.train.training.InsightsTest" time="0.004"/>
+  <testcase name="recoveryAdjustsSetsWithinLimits" classname="com.doolan.train.training.InsightsTest" time="0.006"/>
+  <testcase name="weeklySetsCountOnlyThisWeekAndSkipDrops" classname="com.doolan.train.training.InsightsTest" time="0.0"/>
+  <testcase name="measurementsMergeSameDay" classname="com.doolan.train.training.InsightsTest" time="0.001"/>
+  <testcase name="csvQuotesCommas" classname="com.doolan.train.training.InsightsTest" time="0.006"/>
+  <testcase name="reportFindsNewBests" classname="com.doolan.train.training.InsightsTest" time="0.002"/>
+  <system-out><![CDATA[]]></system-out>
+  <system-err><![CDATA[]]></system-err>
+</testsuite>

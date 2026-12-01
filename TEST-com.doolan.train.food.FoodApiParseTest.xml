@@ -1,0 +1,13 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<testsuite name="com.doolan.train.food.FoodApiParseTest" tests="7" skipped="0" failures="0" errors="0" timestamp="2026-12-01T01:29:19" hostname="runnervm3lb7s" time="0.006">
+  <properties/>
+  <testcase name="readsOpenFoodFactsSearch" classname="com.doolan.train.food.FoodApiParseTest" time="0.003"/>
+  <testcase name="openFoodFactsKilojoulesAreConverted" classname="com.doolan.train.food.FoodApiParseTest" time="0.0"/>
+  <testcase name="readsUsdaSearchResults" classname="com.doolan.train.food.FoodApiParseTest" time="0.001"/>
+  <testcase name="usdaJunkGivesNoResults" classname="com.doolan.train.food.FoodApiParseTest" time="0.0"/>
+  <testcase name="usdaEnergyFallsBackToKilojoulesThenMacros" classname="com.doolan.train.food.FoodApiParseTest" time="0.001"/>
+  <testcase name="readsAnOpenFoodFactsBarcode" classname="com.doolan.train.food.FoodApiParseTest" time="0.0"/>
+  <testcase name="unknownBarcodeGivesNothing" classname="com.doolan.train.food.FoodApiParseTest" time="0.0"/>
+  <system-out><![CDATA[]]></system-out>
+  <system-err><![CDATA[]]></system-err>
+</testsuite>

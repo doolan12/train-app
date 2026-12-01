@@ -1,0 +1,15 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<testsuite name="com.doolan.train.route.RouteApiTest" tests="9" skipped="0" failures="0" errors="0" timestamp="2026-12-01T01:29:19" hostname="runnervm3lb7s" time="0.02">
+  <properties/>
+  <testcase name="errorsAreInPlainEnglish" classname="com.doolan.train.route.RouteApiTest" time="0.003"/>
+  <testcase name="googleMapsLinkLoopsBackToTheStart" classname="com.doolan.train.route.RouteApiTest" time="0.009"/>
+  <testcase name="requestAsksForALoopFromTheStart" classname="com.doolan.train.route.RouteApiTest" time="0.005"/>
+  <testcase name="adjustsTheLengthTowardsTheTarget" classname="com.doolan.train.route.RouteApiTest" time="0.0"/>
+  <testcase name="preferencesGoIntoTheRequest" classname="com.doolan.train.route.RouteApiTest" time="0.002"/>
+  <testcase name="readsTheRoute" classname="com.doolan.train.route.RouteApiTest" time="0.0"/>
+  <testcase name="projectsAPointInADirection" classname="com.doolan.train.route.RouteApiTest" time="0.001"/>
+  <testcase name="heightsAreReadWithTheRoute" classname="com.doolan.train.route.RouteApiTest" time="0.0"/>
+  <testcase name="outAndBackDoublesThePath" classname="com.doolan.train.route.RouteApiTest" time="0.0"/>
+  <system-out><![CDATA[]]></system-out>
+  <system-err><![CDATA[]]></system-err>
+</testsuite>

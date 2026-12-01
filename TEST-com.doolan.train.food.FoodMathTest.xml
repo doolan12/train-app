@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<testsuite name="com.doolan.train.food.FoodMathTest" tests="5" skipped="0" failures="0" errors="0" timestamp="2026-12-01T01:29:19" hostname="runnervm3lb7s" time="0.003">
+  <properties/>
+  <testcase name="recentFoodsAreNewestFirstWithoutRepeats" classname="com.doolan.train.food.FoodMathTest" time="0.002"/>
+  <testcase name="caloriesFromMacros" classname="com.doolan.train.food.FoodMathTest" time="0.0"/>
+  <testcase name="totalsAddUp" classname="com.doolan.train.food.FoodMathTest" time="0.001"/>
+  <testcase name="streakCountsDaysInARow" classname="com.doolan.train.food.FoodMathTest" time="0.0"/>
+  <testcase name="scalesByGrams" classname="com.doolan.train.food.FoodMathTest" time="0.0"/>
+  <system-out><![CDATA[]]></system-out>
+  <system-err><![CDATA[]]></system-err>
+</testsuite>

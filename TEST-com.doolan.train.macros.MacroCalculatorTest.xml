@@ -1,0 +1,16 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<testsuite name="com.doolan.train.macros.MacroCalculatorTest" tests="10" skipped="0" failures="0" errors="0" timestamp="2026-12-01T01:29:19" hostname="runnervm3lb7s" time="0.002">
+  <properties/>
+  <testcase name="floorIsAppliedByDefault" classname="com.doolan.train.macros.MacroCalculatorTest" time="0.001"/>
+  <testcase name="activityComesFromWeightsAndSportSessions" classname="com.doolan.train.macros.MacroCalculatorTest" time="0.0"/>
+  <testcase name="floorCanBeOverriddenOnPurpose" classname="com.doolan.train.macros.MacroCalculatorTest" time="0.0"/>
+  <testcase name="runningCaloriesAreAddedBeforeTheGoal" classname="com.doolan.train.macros.MacroCalculatorTest" time="0.0"/>
+  <testcase name="bmrMatchesMifflinStJeorForMen" classname="com.doolan.train.macros.MacroCalculatorTest" time="0.0"/>
+  <testcase name="maintainSplitsMacrosCorrectly" classname="com.doolan.train.macros.MacroCalculatorTest" time="0.0"/>
+  <testcase name="parsingRejectsBadInput" classname="com.doolan.train.macros.MacroCalculatorTest" time="0.0"/>
+  <testcase name="carbsNeverGoNegative" classname="com.doolan.train.macros.MacroCalculatorTest" time="0.0"/>
+  <testcase name="loseAndGainAdjustCalories" classname="com.doolan.train.macros.MacroCalculatorTest" time="0.0"/>
+  <testcase name="bmrMatchesMifflinStJeorForWomen" classname="com.doolan.train.macros.MacroCalculatorTest" time="0.0"/>
+  <system-out><![CDATA[]]></system-out>
+  <system-err><![CDATA[]]></system-err>
+</testsuite>

@@ -1,0 +1,17 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<testsuite name="com.doolan.train.training.GymToolsTest" tests="11" skipped="0" failures="0" errors="0" timestamp="2026-12-01T01:29:20" hostname="runnervm3lb7s" time="0.013">
+  <properties/>
+  <testcase name="easySetsMeanMoreWeight" classname="com.doolan.train.training.GymToolsTest" time="0.003"/>
+  <testcase name="supersetLinkAndUnlink" classname="com.doolan.train.training.GymToolsTest" time="0.002"/>
+  <testcase name="fillDownSkipsDropSets" classname="com.doolan.train.training.GymToolsTest" time="0.001"/>
+  <testcase name="platesForOddWeightRoundDown" classname="com.doolan.train.training.GymToolsTest" time="0.001"/>
+  <testcase name="movingSplitsASuperset" classname="com.doolan.train.training.GymToolsTest" time="0.0"/>
+  <testcase name="longestHoldPr" classname="com.doolan.train.training.GymToolsTest" time="0.001"/>
+  <testcase name="dropSetsDoNotBlockProgress" classname="com.doolan.train.training.GymToolsTest" time="0.0"/>
+  <testcase name="platesForSeventyKg" classname="com.doolan.train.training.GymToolsTest" time="0.0"/>
+  <testcase name="prBadgeOnlyWhenBeatingHistory" classname="com.doolan.train.training.GymToolsTest" time="0.0"/>
+  <testcase name="dropSetIsAboutEightyPercent" classname="com.doolan.train.training.GymToolsTest" time="0.0"/>
+  <testcase name="extrasTimedAndMinutesAreSaved" classname="com.doolan.train.training.GymToolsTest" time="0.004"/>
+  <system-out><![CDATA[]]></system-out>
+  <system-err><![CDATA[]]></system-err>
+</testsuite>
