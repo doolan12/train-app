@@ -1,5 +1,5 @@
 What's new
 
-- Start + Google Maps directions: on a route run, one tap starts recording in Forge and opens Google Maps, which talks you through each turn. Forge keeps recording in the background.
-- Open Google Maps directions: during the run, tap this to get back to the directions.
-- One-way routes now finish at the end in Google Maps, instead of sending you back to the start.
+- Voice updates on runs: every kilometre Forge tells you the distance, your time and your last kilometre's pace, so you don't need to take your phone out.
+- Pace coaching: on easy, long, recovery and steady runs, and races, it says "pick up the pace", "ease off" or "right on pace" based on your plan. Halfway through each kilometre it gives a quick nudge if you've drifted off pace.
+- Your music and Google Maps dip while it talks. Turn voice updates on or off on the record screen.

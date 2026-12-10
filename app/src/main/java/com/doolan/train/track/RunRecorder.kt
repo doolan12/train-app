@@ -55,6 +55,9 @@ data class Recording(
     val points: List<TrackPoint> = emptyList(),
     /** A route to follow, if any. */
     val follow: List<LatLng> = emptyList(),
+    /** Target pace range in seconds per km (fast, slow) for spoken coaching, if the run has one. */
+    val paceFast: Int? = null,
+    val paceSlow: Int? = null,
 )
 
 data class RecState(
@@ -83,6 +86,9 @@ object RunRecorder {
     private var gapNext = false
     private var offCount = 0
     private var lastKmBuzz = 0
+    private var lastKmSec = 0
+    private var lastHalf = 0
+    private var lastHalfSec = 0
 
     private fun file(context: Context) = File(context.filesDir, "recording.json")
 
@@ -100,6 +106,7 @@ object RunRecorder {
         runIndex: Int?,
         type: RunType?,
         follow: List<LatLng>,
+        pace: Pair<Int, Int>? = null,
     ) {
         if (_state.value.status != RecStatus.IDLE) return
         val id = LocalDateTime.now().format(DateTimeFormatter.ofPattern("yyyy-MM-dd'T'HH:mm:ss"))
@@ -108,7 +115,14 @@ object RunRecorder {
         gapNext = false
         offCount = 0
         lastKmBuzz = 0
-        _state.value = RecState(RecStatus.RECORDING, Recording(id, title, plannedKm, week, runIndex, type, emptyList(), follow))
+        lastKmSec = 0
+        lastHalf = 0
+        lastHalfSec = 0
+        _state.value = RecState(
+            RecStatus.RECORDING,
+            Recording(id, title, plannedKm, week, runIndex, type, emptyList(), follow, pace?.first, pace?.second),
+        )
+        Speaker.say(context, RunCoach.startLine(pace))
         save(context)
         ContextCompat.startForegroundService(context, Intent(context, RecordingService::class.java))
     }
@@ -118,6 +132,7 @@ object RunRecorder {
         if (s.status != RecStatus.RECORDING) return
         activeMsBefore += SystemClock.elapsedRealtime() - resumedAt
         _state.value = s.copy(status = RecStatus.PAUSED, seconds = seconds())
+        Speaker.say(context, "Run paused.")
         RecordingService.refresh(context)
     }
 
@@ -127,6 +142,7 @@ object RunRecorder {
         resumedAt = SystemClock.elapsedRealtime()
         gapNext = true
         _state.value = s.copy(status = RecStatus.RECORDING)
+        Speaker.say(context, "Run resumed.")
         RecordingService.refresh(context)
     }
 
@@ -136,6 +152,7 @@ object RunRecorder {
         if (s.status == RecStatus.IDLE) return null
         if (s.status == RecStatus.RECORDING) activeMsBefore += SystemClock.elapsedRealtime() - resumedAt
         context.stopService(Intent(context, RecordingService::class.java))
+        Speaker.sayAndFinish(context, RunCoach.finishLine(s.distanceKm, (activeMsBefore / 1000).toInt()))
         _state.value = RecState()
         file(context).delete()
         return s.rec.takeIf { it.points.size >= 2 }
@@ -182,9 +199,22 @@ object RunRecorder {
             if (nowOff && !off) buzz(context, longArrayOf(0, 400, 200, 400))
             off = nowOff
         }
+        val range = s.rec.paceFast?.let { f -> s.rec.paceSlow?.let { f to it } }
+        val halves = (km * 2).toInt()
+        if (halves > lastHalf) {
+            // Every 500 m: a quick nudge, but only when you're off pace and it's not a full-km mark.
+            val halfPace = (sec - lastHalfSec) * 2 / (halves - lastHalf)
+            if (halves % 2 == 1 && halves > 1) RunCoach.halfLine(halfPace, range)?.let { Speaker.say(context, it) }
+            lastHalf = halves
+            lastHalfSec = sec
+        }
         if (km.toInt() > lastKmBuzz) {
-            lastKmBuzz = km.toInt()
+            val done = km.toInt()
+            val split = (sec - lastKmSec) / (done - lastKmBuzz)
+            lastKmBuzz = done
+            lastKmSec = sec
             buzz(context, longArrayOf(0, 150))
+            Speaker.say(context, RunCoach.kmLine(done, sec, split, range))
         }
         _state.value = s.copy(
             rec = s.rec.copy(points = points), seconds = sec, distanceKm = km, offRoute = off,

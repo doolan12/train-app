@@ -80,6 +80,8 @@ data class RecordTarget(
     val runIndex: Int?,
     val type: RunType,
     val follow: List<LatLng> = emptyList(),
+    /** Target pace (fast, slow) in seconds per km, for spoken coaching. */
+    val pace: Pair<Int, Int>? = null,
 )
 
 @Composable
@@ -170,6 +172,7 @@ fun RunScreen(store: TrainingStore) {
             runIndex = target?.runIndex,
             type = target?.type,
             follow = target?.follow ?: emptyList(),
+            pace = target?.pace,
             onFinished = { saveRecording(it) },
             onBack = { recordFor = null },
         )
@@ -580,6 +583,7 @@ private fun RunHome(
             }
         }
         itemsIndexed(week.runs) { i, run ->
+            val coachPace = com.doolan.train.track.RunCoach.target(run.type, plan.target, plan.fitnessKm, plan.fitnessSec)
             val log = logs.lastOrNull { it.week == week.week && it.runIndex == i }
             RunCard(
                 number = i + 1,
@@ -591,9 +595,9 @@ private fun RunHome(
                 },
                 log = log,
                 onLog = { logging = i },
-                onRecord = { onRecord(RecordTarget(run.type.label, run.distanceKm, week.week, i, run.type)) },
+                onRecord = { onRecord(RecordTarget(run.type.label, run.distanceKm, week.week, i, run.type, pace = coachPace)) },
                 onView = { log?.let(onView) },
-                onMap = { onMap(RecordTarget(run.type.label, run.distanceKm, week.week, i, run.type)) },
+                onMap = { onMap(RecordTarget(run.type.label, run.distanceKm, week.week, i, run.type, pace = coachPace)) },
                 onDelete = { log?.let(onDeleteLog) },
             )
         }

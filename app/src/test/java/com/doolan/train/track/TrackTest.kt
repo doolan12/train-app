@@ -116,4 +116,40 @@ class TrackTest {
         assertEquals(1.0, Segments.newShare(other, ran), 0.01)
         assertTrue(Segments.uniqueKm(ran) in 1.5..3.0)
     }
+
+    @Test
+    fun coachSaysSpeedUpOrEaseOff() {
+        val range = 375 to 420 // 6:15-7:00 /km
+        assertEquals(PaceAdvice.SPEED_UP, RunCoach.advice(440, range))
+        assertEquals(PaceAdvice.SLOW_DOWN, RunCoach.advice(340, range))
+        assertEquals(PaceAdvice.ON_PACE, RunCoach.advice(400, range))
+        assertEquals(PaceAdvice.ON_PACE, RunCoach.advice(424, range)) // within 5 s leeway
+        assertNull(RunCoach.advice(400, null))
+    }
+
+    @Test
+    fun coachKmLineReadsNaturally() {
+        val line = RunCoach.kmLine(3, 1025, 341, 375 to 420)
+        assertEquals("3 kilometres. Time 17 minutes 5 seconds. Last kilometre 5 41. Ease off. Aim for 6 15 or slower.", line)
+        assertTrue(RunCoach.kmLine(1, 400, 400, 375 to 420).startsWith("1 kilometre. "))
+        assertTrue(RunCoach.kmLine(1, 400, 400, 375 to 420).endsWith("Right on pace."))
+        assertTrue(RunCoach.kmLine(2, 900, 450, 375 to 420).contains("Pick up the pace. Aim for 7 minutes or quicker."))
+        assertTrue(RunCoach.kmLine(2, 900, 450, null).endsWith("Last kilometre 7 30."))
+    }
+
+    @Test
+    fun coachHalfwayNudgeOnlyWhenOffPace() {
+        assertNull(RunCoach.halfLine(400, 375 to 420))
+        assertEquals("Running 7 30. Speed up a little.", RunCoach.halfLine(450, 375 to 420))
+        assertEquals("1 hour 2 minutes 5 seconds", RunCoach.spokenDuration(3725))
+        assertEquals("5 oh 5", RunCoach.spokenPace(305))
+    }
+
+    @Test
+    fun coachSkipsMixedPaceRuns() {
+        val goal = com.doolan.train.training.RunTarget.HALF
+        assertNull(RunCoach.target(com.doolan.train.training.RunType.TEMPO, goal, 5.0, 1500))
+        assertNull(RunCoach.target(com.doolan.train.training.RunType.EASY, goal, null, null))
+        assertTrue(RunCoach.target(com.doolan.train.training.RunType.EASY, goal, 5.0, 1500) != null)
+    }
 }

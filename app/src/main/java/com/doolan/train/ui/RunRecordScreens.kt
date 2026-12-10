@@ -2,6 +2,7 @@
 
 package com.doolan.train.ui
 
+import androidx.compose.material3.Switch
 import android.Manifest
 import android.content.pm.PackageManager
 import android.os.Build
@@ -227,6 +228,7 @@ fun RecordRunScreen(
     runIndex: Int?,
     type: RunType?,
     follow: List<LatLng>,
+    pace: Pair<Int, Int>? = null,
     onFinished: (Recording) -> Unit,
     onBack: () -> Unit,
 ) {
@@ -242,7 +244,8 @@ fun RecordRunScreen(
         }
     }
 
-    fun begin() = RunRecorder.start(context, title, plannedKm, week, runIndex, type, follow)
+    fun begin() = RunRecorder.start(context, title, plannedKm, week, runIndex, type, follow, pace)
+    var voiceOn by remember { mutableStateOf(com.doolan.train.track.Speaker.enabled(context)) }
 
     // Opens Google Maps walking directions along the route, starting from where you are.
     fun openMaps() {
@@ -402,6 +405,24 @@ fun RecordRunScreen(
                         modifier = Modifier.weight(1f).height(56.dp),
                     ) { Text("Finish") }
                 }
+            }
+            Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.fillMaxWidth()) {
+                Column(Modifier.weight(1f)) {
+                    Text("Voice updates", fontWeight = FontWeight.SemiBold)
+                    val shownPace = state.rec.paceFast?.let { f -> state.rec.paceSlow?.let { f to it } } ?: pace
+                    Text(
+                        if (shownPace != null) {
+                            "Every km, plus a nudge if you drift off ${paceText(shownPace.first).removeSuffix(" /km")}–${paceText(shownPace.second)}."
+                        } else {
+                            "Every km: distance, time and pace."
+                        },
+                        style = MaterialTheme.typography.bodySmall,
+                    )
+                }
+                Switch(checked = voiceOn, onCheckedChange = {
+                    voiceOn = it
+                    com.doolan.train.track.Speaker.setEnabled(context, it)
+                })
             }
             if (state.status != RecStatus.IDLE && state.rec.follow.ifEmpty { follow }.size >= 2) {
                 OutlinedButton(onClick = { openMaps() }, modifier = Modifier.fillMaxWidth()) {
